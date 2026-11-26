@@ -59,6 +59,11 @@ export default function LegalDocumentModal({
     }
   }, []);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Reset scroll & unlock state ONLY when the modal opens or switches document type
+  // (never on parent re-renders such as the 3-second feature card rotation on signup pages)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -72,18 +77,24 @@ export default function LegalDocumentModal({
       evaluateScrollPosition();
     });
 
+    return () => {
+      cancelAnimationFrame(frameId);
+    };
+  }, [isOpen, documentType, evaluateScrollPosition]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-
     return () => {
-      cancelAnimationFrame(frameId);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, documentType, evaluateScrollPosition, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
