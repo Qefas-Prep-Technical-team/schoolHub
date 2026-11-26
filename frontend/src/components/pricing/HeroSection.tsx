@@ -1,6 +1,6 @@
+"use client";
 import React, { FC } from 'react';
 import NextImage from 'next/image';
-import { motion } from 'framer-motion';
 
 const HeroSection: FC = () => {
     return (
@@ -13,12 +13,7 @@ const HeroSection: FC = () => {
             </div>
 
             <div className="container mx-auto px-6 relative z-10 text-center">
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6 }}
-                    className="space-y-6"
-                >
+                <div className="space-y-6">
                     <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50 text-blue-600 dark:text-blue-400 text-xs font-black uppercase tracking-widest mb-4">
                         <span className="relative flex h-2 w-2">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
@@ -46,14 +41,14 @@ const HeroSection: FC = () => {
                                 </div>
                             ))}
                             <div className="w-12 h-12 rounded-full border-4 border-white dark:border-slate-900 bg-blue-600 flex items-center justify-center text-white text-xs font-bold">
-                                +5k
+                                50K+
                             </div>
                         </div>
                         <p className="text-sm font-bold text-slate-500 dark:text-slate-400">
-                            Join over <span className="text-slate-900 dark:text-white">5,000+ users</span> globally
+                            Trusted by <span className="text-slate-900 dark:text-white">50K+ active students</span> &amp; educators across <span className="text-slate-900 dark:text-white">500+ schools</span>
                         </p>
                     </div>
-                </motion.div>
+                </div>
             </div>
         </div>
     );

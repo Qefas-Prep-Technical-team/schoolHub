@@ -227,6 +227,8 @@ export const useSchoolLandingPageBySubdomain = (subdomain: string) => {
     queryKey: [...schoolQueryKeys.all, "landing-page-subdomain", subdomain],
     queryFn: () => schoolService.getLandingPageBySubdomain(subdomain),
     enabled: !!subdomain,
+    staleTime: 1000 * 60 * 2,
+    retry: 1,
   });
 };
 
@@ -243,6 +245,9 @@ export const useUpdateSchoolLandingPage = () => {
     onSuccess: (_, { schoolId }) => {
       queryClient.invalidateQueries({
         queryKey: [...schoolQueryKeys.all, "landing-page", schoolId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: [...schoolQueryKeys.all, "landing-page-subdomain"],
       });
     },
   });

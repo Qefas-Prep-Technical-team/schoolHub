@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import UpgradePriceCard from './UpgradePriceCard';
 import PlanComparisonTable from './PlanComparisonTable';
 import { useFetchPricing } from './query';
+import { pricingResolver, summarizeYearlySavings } from '@/lib/pricingResolver';
 import { useBillingStore } from '@/utils/PricingPage';
 
 interface PlanUpgradeDisplayProps {
@@ -26,8 +27,15 @@ export default function PlanUpgradeDisplay({
     const { billingType, setBillingType } = useBillingStore();
     const { data: pricingData, isLoading } = useFetchPricing();
     
-    // Only show school plans for upgrade flow (School Admins)
-    const filteredData = pricingData?.find(d => d.category === 'schools');
+    // Only show school plans for upgrade flow (School Admins), sorted ascending by price
+    const filteredData = React.useMemo(
+        () => pricingResolver(pricingData).find((d) => d.category === 'schools'),
+        [pricingData]
+    );
+    const yearlyBadgeCopy = React.useMemo(
+        () => summarizeYearlySavings(filteredData ? [filteredData] : pricingData).badgeCopy,
+        [filteredData, pricingData]
+    );
 
     return (
         <div className="w-full">
@@ -62,7 +70,11 @@ export default function PlanUpgradeDisplay({
                         }`}
                     >
                         Yearly
-                        <span className="absolute -top-3 -right-4 px-2 py-0.5 bg-green-500 text-white text-[8px] font-black rounded-full shadow-lg uppercase tracking-tight">Save 20%</span>
+                        {yearlyBadgeCopy && (
+                            <span className="absolute -top-3 -right-4 whitespace-nowrap px-2 py-0.5 bg-green-500 text-white text-[8px] font-black rounded-full shadow-lg uppercase tracking-tight">
+                                {yearlyBadgeCopy}
+                            </span>
+                        )}
                     </button>
                 </div>
             </div>

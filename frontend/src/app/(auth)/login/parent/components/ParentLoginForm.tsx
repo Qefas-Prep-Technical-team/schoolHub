@@ -78,7 +78,7 @@ export default function ParentLoginForm() {
           <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 max-w-[280px] mx-auto leading-relaxed">
             By signing in you agree to Qefas Hub&apos;s{" "}
             <Link href="/terms" className="text-orange-500 hover:text-orange-600 font-bold underline decoration-orange-500/30 underline-offset-2">
-              Terms of Services
+              Terms of Service
             </Link>{" "}
             and{" "}
             <Link href="/privacy" className="text-orange-500 hover:text-orange-600 font-bold underline decoration-orange-500/30 underline-offset-2">

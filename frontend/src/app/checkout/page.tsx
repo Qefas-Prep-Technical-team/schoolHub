@@ -16,7 +16,12 @@ import { useCheckoutStore } from "@/utils/CheckoutStore";
 import { useQueryClient } from "@tanstack/react-query";
 import { schoolQueryKeys } from "@/lib/api/hooks/useSchool";
 import Link from "next/link";
-import { Player } from "@lottiefiles/react-lottie-player";
+import dynamic from "next/dynamic";
+
+const Player = dynamic(
+  () => import("@lottiefiles/react-lottie-player").then((mod) => mod.Player),
+  { ssr: false },
+);
 
 type CheckoutState =
   | "EMAIL_ENTRY"

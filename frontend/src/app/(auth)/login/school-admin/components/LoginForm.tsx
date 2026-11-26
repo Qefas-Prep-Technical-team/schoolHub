@@ -11,6 +11,7 @@ import { Eye, EyeOff } from "lucide-react";
 
 import { useGlobalFeatures } from "@/lib/api/hooks/useGlobalFeatures";
 import SocialAuthRow from "../../components/SocialAuthRow";
+import LegalDocumentModal from "@/components/legal/LegalDocumentModal";
 
 export default function LoginForm() {
   const { data: globalFeatures } = useGlobalFeatures('admin');
@@ -177,87 +178,28 @@ export default function LoginForm() {
 
       <p className="mt-10 text-center text-xs text-slate-500 dark:text-slate-400 font-medium max-w-xs mx-auto">
         By signing in you agree to Qefas Hub&apos;s <br />
-        <button type="button" onClick={() => setShowTermsModal(true)} className="text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer bg-transparent border-none p-0 outline-none">Terms of Services</button>
+        <button type="button" onClick={() => setShowTermsModal(true)} className="text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer bg-transparent border-none p-0 outline-none">Terms of Service</button>
         {" "}and{" "}
         <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer bg-transparent border-none p-0 outline-none">Privacy Policy</button>.
       </p>
 
     </form>
 
-    {/* Privacy Policy Modal */}
-    {showPrivacyModal && (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform animate-in zoom-in duration-300">
-          <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
-            <h3 className="text-xl font-bold text-[#0d171b] dark:text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-blue-600">security</span>
-              Privacy Policy
-            </h3>
-            <button 
-              onClick={() => setShowPrivacyModal(false)}
-              className="p-2 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-500"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-          </div>
-          <div className="p-8 max-h-[60vh] overflow-y-auto text-sm leading-relaxed text-gray-600 dark:text-gray-400 space-y-4">
-            <p className="font-semibold text-[#0d171b] dark:text-white">Last Updated: May 9, 2026</p>
-            <p>Your privacy is important to us. We collect minimal data required for school management, including your name, email, and credentials.</p>
-            <p>We do not sell your data to third parties. All data is encrypted and stored securely on our servers.</p>
-            <p>We use your information to:</p>
-              <ul className="list-disc ml-6 mt-2 space-y-1">
-                <li>Provide and maintain our Service</li>
-                <li>Notify you about changes to our Service</li>
-              </ul>
-            <p>By using Qefas Hub, you consent to our data collection practices as outlined in this policy.</p>
-          </div>
-          <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-slate-800/50">
-            <button
-              onClick={() => setShowPrivacyModal(false)}
-              className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/30"
-            >
-              I Understand
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
+    <LegalDocumentModal
+      isOpen={showPrivacyModal}
+      onClose={() => setShowPrivacyModal(false)}
+      documentType="privacy"
+      accentColor="#2563eb"
+      accentDarkColor="#1d4ed8"
+    />
 
-    {/* Terms of Service Modal */}
-    {showTermsModal && (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform animate-in zoom-in duration-300">
-          <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
-            <h3 className="text-xl font-bold text-[#0d171b] dark:text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-blue-600">gavel</span>
-              Terms of Service
-            </h3>
-            <button 
-              onClick={() => setShowTermsModal(false)}
-              className="p-2 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-500"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-          </div>
-          <div className="p-8 max-h-[60vh] overflow-y-auto text-sm leading-relaxed text-gray-600 dark:text-gray-400 space-y-4">
-            <p className="font-semibold text-[#0d171b] dark:text-white">Last Updated: May 9, 2026</p>
-            <p>By using Qefas Hub, you agree to provide accurate information and use the platform for educational purposes only.</p>
-            <p>Unauthorized use, data scraping, or any attempt to compromise the security of the platform is strictly prohibited.</p>
-            <p>Users are responsible for maintaining the confidentiality of their account and password. You agree to accept responsibility for all activities that occur under your account.</p>
-            <p>We reserve the right to terminate accounts that violate these terms or engage in behavior harmful to other users or the platform.</p>
-            <p>Qefas Hub is provided &ldquo;as is&rdquo; without any warranties of any kind, either express or implied.</p>
-          </div>
-          <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-slate-800/50">
-            <button
-              onClick={() => setShowTermsModal(false)}
-              className="w-full py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/30"
-            >
-              Accept Terms
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
+    <LegalDocumentModal
+      isOpen={showTermsModal}
+      onClose={() => setShowTermsModal(false)}
+      documentType="terms"
+      accentColor="#2563eb"
+      accentDarkColor="#1d4ed8"
+    />
     </>
   );
 }

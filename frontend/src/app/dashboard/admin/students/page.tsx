@@ -473,7 +473,13 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      <AddStudentDialog open={open} onOpenChange={setOpen} />
+      <AddStudentDialog
+        open={open}
+        onOpenChange={setOpen}
+        schoolId={schoolProfile?.id || schoolId}
+        classes={classesData}
+        defaultClassId={filters.classId}
+      />
 
       <StudentExportModal
         isOpen={isExportModalOpen}

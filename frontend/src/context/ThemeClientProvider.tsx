@@ -23,15 +23,12 @@ function MuiWrapper({ children }: { children: React.ReactNode }) {
     const { resolvedTheme } = useTheme(); // 'light' | 'dark' | undefined
     const [mounted, setMounted] = useState(false);
 
-    // prevent hydration mismatch
     useEffect(() => setMounted(true), []);
 
     const muiTheme = useMemo(
-        () => getMuiTheme(resolvedTheme === 'dark' ? 'light' : 'dark'),
-        [resolvedTheme]
+        () => getMuiTheme(mounted && resolvedTheme === 'dark' ? 'light' : 'dark'),
+        [mounted, resolvedTheme]
     );
-
-    if (!mounted) return null;
 
     return <MuiThemeProvider theme={muiTheme}>{children}</MuiThemeProvider>;
 }

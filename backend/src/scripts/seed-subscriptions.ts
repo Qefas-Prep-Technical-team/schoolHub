@@ -28,7 +28,7 @@ async function seed() {
       type: "pro",
       category: "schools",
       monthlyPrice: 50000,
-      yearlyPrice: 500000,
+      yearlyPrice: 480000,
       maxStudents: 1000,
       maxExams: 500,
       maxClasses: 50,
@@ -53,7 +53,7 @@ async function seed() {
       type: "premium",
       category: "teachers",
       monthlyPrice: 2000,
-      yearlyPrice: 20000,
+      yearlyPrice: 19200,
       features: ["ai_lesson_planner", "advanced_analytics", "ai_tools"],
     },
   ];

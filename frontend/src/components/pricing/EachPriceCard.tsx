@@ -11,6 +11,7 @@ import {
     Cloud, ArrowRight, Star, BadgeCheck
 } from 'lucide-react';
 import { useCheckoutStore } from '@/utils/CheckoutStore';
+import { computeYearlySavings } from '@/lib/pricingResolver';
 
 interface EachPriceCardProps extends PricingTab {
     category?: string;
@@ -29,6 +30,7 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
     const [isLoading, setIsLoading] = useState(false);
 
     const amount = billingType === 'monthly' ? pricing?.monthly : pricing?.yearly;
+    const yearlySavings = computeYearlySavings(pricing);
     const canUseTrial = hasTrial && (!isAuthenticated || !user?.trialUsed);
 
     const isCurrentPlan =
@@ -98,12 +100,12 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
     const getIcon = () => {
         const t = type.toLowerCase();
         if (t.includes('starter') || t.includes('student') || t.includes('essential'))
-            return <Rocket className="w-5 h-5" />;
+            return <Rocket className="w-3.5 h-3.5 shrink-0" />;
         if (t.includes('growth') || t.includes('professional'))
-            return <Zap className="w-5 h-5" />;
+            return <Zap className="w-3.5 h-3.5 shrink-0" />;
         if (t.includes('pro') || t.includes('enterprise') || t.includes('team'))
-            return <Shield className="w-5 h-5" />;
-        return <Star className="w-5 h-5" />;
+            return <Shield className="w-3.5 h-3.5 shrink-0" />;
+        return <Star className="w-3.5 h-3.5 shrink-0" />;
     };
 
     // ─── State Derivations ────────────────────────────────────────────────────
@@ -111,10 +113,10 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 24 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative flex flex-col rounded-3xl border transition-all duration-300 overflow-hidden
+            transition={{ duration: 0.35, delay: index * 0.05, ease: [0.16, 1, 0.3, 1] }}
+            className={`relative flex flex-col h-full rounded-3xl border transition-all duration-300 overflow-hidden
                 ${isCurrentPlan
                     ? 'border-emerald-400 dark:border-emerald-500 bg-white dark:bg-slate-900 shadow-[0_0_0_4px_rgba(52,211,153,0.15)] ring-0'
                     : isDeactivated
@@ -128,14 +130,20 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
             whileHover={!isCurrentPlan && !isDeactivated ? { y: -4 } : {}}
             onClick={handleAction}
         >
-            {/* Top accent bar */}
-            {(isCurrentPlan || isHighlighted) && (
-                <div className={`h-1 w-full ${isCurrentPlan ? 'bg-gradient-to-r from-emerald-400 to-teal-500' : 'bg-gradient-to-r from-blue-500 to-indigo-500'}`} />
-            )}
+            {/* Consistent top accent slot so all cards align horizontally */}
+            <div
+                className={`h-1 w-full shrink-0 ${
+                    isCurrentPlan
+                        ? 'bg-gradient-to-r from-emerald-400 to-teal-500'
+                        : isHighlighted
+                        ? 'bg-gradient-to-r from-blue-500 to-indigo-500'
+                        : 'bg-transparent'
+                }`}
+            />
 
-            {/* Badge row */}
-            <div className="flex items-center justify-between px-8 pt-8 pb-0 min-h-[40px]">
-                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider
+            {/* Badge row — single-line non-wrapping pills */}
+            <div className="flex items-center justify-between gap-2 px-6 pt-6 pb-0 min-h-[36px]">
+                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide whitespace-nowrap shrink-0
                     ${isCurrentPlan
                         ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
                         : isDeactivated 
@@ -148,30 +156,32 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
                     <span className={isCurrentPlan ? 'text-emerald-500' : isDeactivated ? 'text-slate-400' : isHighlighted ? 'text-blue-500' : 'text-slate-400'}>
                         {getIcon()}
                     </span>
-                    {isCurrentPlan
-                        ? (isTrialPlan ? 'Trial Active' : 'Current Plan')
-                        : isDeactivated
-                        ? 'Not Available'
-                        : isHighlighted
-                        ? 'Most Popular'
-                        : 'Standard'}
+                    <span>
+                        {isCurrentPlan
+                            ? (isTrialPlan ? 'Trial Active' : 'Current Plan')
+                            : isDeactivated
+                            ? 'Not Available'
+                            : isHighlighted
+                            ? 'Most Popular'
+                            : 'Standard'}
+                    </span>
                 </div>
 
                 {isCurrentPlan && (
-                    <BadgeCheck className="w-5 h-5 text-emerald-500" />
+                    <BadgeCheck className="w-5 h-5 text-emerald-500 shrink-0" />
                 )}
                 {canUseTrial && !isCurrentPlan && (
-                    <span className="text-[11px] font-black text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-3 py-1.5 rounded-full uppercase tracking-wide">
+                    <span className="text-[10px] font-black text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2.5 py-1 rounded-full uppercase tracking-wide whitespace-nowrap shrink-0">
                         {trialDays}-day trial
                     </span>
                 )}
             </div>
 
             {/* Main content */}
-            <div className="flex flex-col flex-grow px-8 pt-6 pb-8 gap-6">
+            <div className="flex flex-col flex-grow px-6 pt-5 pb-7 gap-5">
 
                 {/* Plan name & description */}
-                <div>
+                <div className="min-h-[76px]">
                     <h3 className="text-xl font-black tracking-tight text-slate-900 dark:text-white capitalize mb-1">
                         {name || type}
                     </h3>
@@ -182,7 +192,9 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
 
                 {/* Price */}
                 <div className="flex items-end gap-1">
-                    <span className="text-base font-black text-slate-400 dark:text-slate-500 mb-0.5">₦</span>
+                    {amount !== 0 && (
+                        <span className="text-base font-black text-slate-400 dark:text-slate-500 mb-0.5">₦</span>
+                    )}
                     <span className="text-4xl font-black tracking-tighter text-slate-900 dark:text-white leading-none">
                         {amount === 0 ? 'Free' : amount?.toLocaleString()}
                     </span>
@@ -193,10 +205,13 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
                     )}
                 </div>
 
-                {/* Yearly savings badge */}
-                {billingType === 'yearly' && amount !== 0 && (
-                    <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest -mt-4">
-                        ✦ Save 20% vs monthly
+                {/* Yearly savings badge — dynamically derived from real plan pricing */}
+                {billingType === 'yearly' && amount !== 0 && yearlySavings && (
+                    <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest -mt-3">
+                        ✦ Save {yearlySavings.percentLabel} vs monthly
+                        {yearlySavings.monthsFree
+                            ? ` (${yearlySavings.monthsFree} ${yearlySavings.monthsFree === 1 ? 'month' : 'months'} free)`
+                            : ''}
                     </p>
                 )}
 
@@ -278,11 +293,13 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
                     )}
                 </button>
 
-                {hasTrial && !isAuthenticated && (
-                    <p className="text-center text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest -mt-2">
-                        No credit card required
-                    </p>
-                )}
+                <div className="min-h-[18px] -mt-2 flex items-center justify-center">
+                    {(hasTrial || amount === 0) && !isAuthenticated && (
+                        <p className="text-center text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+                            No credit card required
+                        </p>
+                    )}
+                </div>
             </div>
         </motion.div>
     );

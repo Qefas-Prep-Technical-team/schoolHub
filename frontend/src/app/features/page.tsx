@@ -4,23 +4,24 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { PlayCircle, CheckCircle, GraduationCap, Users, BookOpen, Briefcase, Award, TrendingUp, Monitor, Mail, CreditCard, LayoutDashboard, CalendarCheck } from 'lucide-react';
+import AdminDashboardPreview from './components/AdminDashboardPreview';
 
 const FeaturesPage: FC = () => {
     return (
         <main className="min-h-screen bg-white dark:bg-[#0a0f1e] font-['Lexend'] text-slate-900 dark:text-white overflow-x-hidden pt-24">
-            
+
             {/* --- HERO SECTION --- */}
             <section className="relative pt-32 pb-20 px-6 bg-gradient-to-b from-purple-50 via-pink-50/30 to-white dark:from-[#0a0f1e] dark:via-indigo-950/20 dark:to-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto text-center relative z-10">
-                    <motion.h1 
+                    <motion.h1
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         className="text-5xl md:text-7xl font-black text-indigo-950 dark:text-white mb-6 tracking-tight"
                     >
                         Manage. Teach. <span className="text-indigo-600 dark:text-indigo-400">Excel.</span>
                     </motion.h1>
-                    
-                    <motion.p 
+
+                    <motion.p
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
@@ -28,31 +29,24 @@ const FeaturesPage: FC = () => {
                     >
                         Qefas Hub is your all-in-one platform to run your Nigerian school, track continuous assessments (CA), and achieve academic excellence.
                     </motion.p>
-                    
-                    <div className="relative max-w-4xl mx-auto mt-12">
-                        {/* Main Image Container */}
-                        <motion.div 
-                            initial={{ opacity: 0, scale: 0.95 }}
+
+                    <div className="relative max-w-5xl mx-auto mt-12">
+                        {/* Main Admin Dashboard Visual Representation */}
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ delay: 0.2 }}
-                            className="relative bg-white dark:bg-slate-900 p-2 rounded-[2rem] shadow-2xl border border-indigo-100/50 dark:border-slate-800"
+                            className="relative bg-white dark:bg-slate-900 p-2 sm:p-2.5 rounded-[2rem] shadow-2xl shadow-indigo-950/15 dark:shadow-black/50 border border-indigo-100 dark:border-slate-800"
                         >
-                            <div className="aspect-[16/9] rounded-[1.5rem] overflow-hidden relative bg-slate-100 dark:bg-slate-800">
-                                <Image 
-                                    src="/image/Student Management.png" 
-                                    alt="Qefas Hub Dashboard" 
-                                    fill 
-                                    className="object-cover"
-                                />
-                            </div>
+                            <AdminDashboardPreview />
                         </motion.div>
-                        
+
                         {/* Floating elements from the design */}
-                        <motion.div 
+                        <motion.div
                             initial={{ opacity: 0, x: -30 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: 0.5 }}
-                            className="absolute -left-16 top-1/4 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-xl border border-indigo-50 dark:border-slate-700 max-w-[200px] hidden md:block"
+                            className="absolute -left-14 xl:-left-20 top-1/4 z-20 bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-xl border border-indigo-50 dark:border-slate-700 max-w-[200px] hidden xl:block"
                         >
                             <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/50 rounded-full flex items-center justify-center mb-3">
                                 <GraduationCap className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
@@ -63,12 +57,12 @@ const FeaturesPage: FC = () => {
                                 Explore more &rarr;
                             </Link>
                         </motion.div>
-                        
-                        <motion.div 
+
+                        <motion.div
                             initial={{ opacity: 0, x: 30 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: 0.6 }}
-                            className="absolute -right-12 top-1/4 bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xl border border-indigo-50 dark:border-slate-700 hidden md:flex flex-col items-center"
+                            className="absolute -right-12 xl:-right-16 top-1/4 z-20 bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-xl border border-indigo-50 dark:border-slate-700 hidden xl:flex flex-col items-center"
                         >
                             <div className="flex -space-x-3 mb-4">
                                 {[1, 2, 3].map(i => (
@@ -79,32 +73,32 @@ const FeaturesPage: FC = () => {
                             </div>
                             <p className="text-3xl font-black text-indigo-950 dark:text-white">50K+</p>
                             <p className="text-xs text-slate-500 dark:text-slate-400">Active students</p>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 text-center">Trusted by schools<br/>across Nigeria</p>
+                            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 text-center">Trusted by schools<br />across Nigeria</p>
                         </motion.div>
-                        
+
                         <motion.div
                             initial={{ opacity: 0, scale: 0 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ delay: 0.7 }}
-                            className="absolute -top-6 right-12 bg-red-500 dark:bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-lg"
+                            className="absolute -top-4 right-8 z-20 bg-red-500 dark:bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-lg"
                         >
                             <span className="w-2 h-2 bg-white rounded-full animate-pulse" /> Live Sync
                         </motion.div>
                     </div>
                 </div>
             </section>
-            
+
             {/* --- PROCESS/WHY LOVE SECTION --- */}
             <section className="py-20 px-6 bg-[#fcf8ff] dark:bg-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto bg-white dark:bg-[#111827] rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border border-slate-100 dark:border-white/5 p-10">
                     <h3 className="text-center font-bold text-lg text-indigo-950 dark:text-white mb-12 flex items-center justify-center gap-2">
                         Why Nigerian schools love Qefas Hub <span className="text-indigo-500 dark:text-indigo-400">&hearts;</span>
                     </h3>
-                    
+
                     <div className="grid grid-cols-2 md:flex md:flex-row justify-between items-start relative gap-x-4 gap-y-10 md:gap-4 max-w-5xl mx-auto">
                         {/* Connecting dashed line (desktop) */}
                         <div className="hidden md:block absolute top-8 left-10 right-10 h-[1px] border-t-2 border-dashed border-indigo-100 dark:border-slate-700 -z-10" />
-                        
+
                         {[
                             { icon: Users, title: 'Enroll Students', desc: 'Easily admit students and track records.' },
                             { icon: PlayCircle, title: 'Manage Academics', desc: 'Automate CA, exams, and grading.' },
@@ -123,13 +117,13 @@ const FeaturesPage: FC = () => {
                     </div>
                 </div>
             </section>
-            
+
             {/* --- SPLIT LAYOUT SECTION --- */}
             <section className="py-20 px-6 bg-white dark:bg-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
                     <div className="relative bg-indigo-50 dark:bg-[#111827] rounded-[2rem] p-8 aspect-square md:aspect-auto md:h-[500px] flex items-center justify-center overflow-hidden border border-transparent dark:border-white/5">
                         <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] dark:opacity-5" />
-                        <motion.div 
+                        <motion.div
                             whileHover={{ scale: 1.05 }}
                             className="relative z-10 w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl"
                         >
@@ -140,7 +134,7 @@ const FeaturesPage: FC = () => {
                             <p className="text-xs text-slate-500 dark:text-slate-400">Attendance records</p>
                         </div>
                     </div>
-                    
+
                     <div className="max-w-2xl">
                         <p className="text-xs font-bold text-slate-400 tracking-widest uppercase mb-3">WHO WE ARE</p>
                         <h2 className="text-3xl md:text-5xl font-black text-indigo-950 dark:text-white leading-tight mb-6">
@@ -149,7 +143,7 @@ const FeaturesPage: FC = () => {
                         <p className="text-slate-600 dark:text-slate-400 leading-relaxed mb-10">
                             We believe every Nigerian institution deserves access to world-class management tools. Qefas Hub brings expert engineering, interactive dashboards, and practical knowledge to help you build a school that stands out.
                         </p>
-                        
+
                         <div className="grid grid-cols-3 gap-6">
                             <div>
                                 <p className="text-2xl font-black text-indigo-950 dark:text-white mb-1">500+</p>
@@ -167,7 +161,7 @@ const FeaturesPage: FC = () => {
                     </div>
                 </div>
             </section>
-            
+
             {/* --- CATEGORIES GRID --- */}
             <section className="py-20 px-6 bg-slate-50/50 dark:bg-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto">
@@ -177,7 +171,7 @@ const FeaturesPage: FC = () => {
                             View all modules &rarr;
                         </Link>
                     </div>
-                    
+
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                         {[
                             { icon: BookOpen, title: 'Academics', count: 'Exams & CA', color: 'bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' },
@@ -200,7 +194,7 @@ const FeaturesPage: FC = () => {
                     </div>
                 </div>
             </section>
-            
+
             {/* --- SMARTER WAY SECTION --- */}
             <section className="py-20 px-6 bg-white dark:bg-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row items-center justify-between border border-slate-100 dark:border-white/5 p-10 md:p-16 rounded-[2.5rem] shadow-sm bg-white dark:bg-[#111827] gap-12">
@@ -229,14 +223,14 @@ const FeaturesPage: FC = () => {
                     </div>
                 </div>
             </section>
-            
+
             {/* --- TESTIMONIALS --- */}
             <section className="py-20 px-6 bg-slate-50/50 dark:bg-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto">
                     <h3 className="text-center font-bold text-lg text-indigo-950 dark:text-white mb-12 flex items-center justify-center gap-2">
                         What our school admins say <span className="text-indigo-500 dark:text-indigo-400">&hearts;</span>
                     </h3>
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {[
                             { name: 'Oluwaseun A.', img: 1, text: "Qefas Hub has changed the way we manage. The fee tracking features are practical and easy to follow." },
@@ -249,7 +243,7 @@ const FeaturesPage: FC = () => {
                                     <div>
                                         <h4 className="font-bold text-sm text-indigo-950 dark:text-slate-100">{review.name}</h4>
                                         <div className="flex gap-1 mt-1">
-                                            {[1,2,3,4,5].map(star => <div key={star} className="w-3 h-3 bg-indigo-600 dark:bg-indigo-400 rounded-sm" />)}
+                                            {[1, 2, 3, 4, 5].map(star => <div key={star} className="w-3 h-3 bg-indigo-600 dark:bg-indigo-400 rounded-sm" />)}
                                         </div>
                                     </div>
                                 </div>
@@ -261,12 +255,12 @@ const FeaturesPage: FC = () => {
                     </div>
                 </div>
             </section>
-            
+
             {/* --- FINAL CTA --- */}
             <section className="py-20 px-6 bg-white dark:bg-[#0a0f1e]">
                 <div className="max-w-[1440px] mx-auto bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-900 dark:to-purple-900 rounded-[2.5rem] p-10 md:p-16 flex flex-col md:flex-row items-center justify-between relative overflow-hidden text-white shadow-2xl">
                     <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-white/10 rounded-full blur-3xl pointer-events-none" />
-                    
+
                     <div className="md:w-3/5 relative z-10 text-center md:text-left mb-10 md:mb-0">
                         <h2 className="text-3xl md:text-4xl font-black mb-4 flex items-center justify-center md:justify-start gap-2">
                             Start your management journey today <span className="text-pink-300">&hearts;</span>
@@ -283,7 +277,7 @@ const FeaturesPage: FC = () => {
                             </Link>
                         </div>
                     </div>
-                    
+
                     <div className="md:w-2/5 relative z-10 flex justify-center">
                         <div className="w-48 h-48 md:w-64 md:h-64 rounded-full border-4 border-white/20 overflow-hidden relative">
                             <Image src="/users/user 4.jpeg" alt="Admin" fill className="object-cover" />
@@ -291,7 +285,7 @@ const FeaturesPage: FC = () => {
                     </div>
                 </div>
             </section>
-            
+
         </main>
     );
 };

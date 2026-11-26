@@ -159,6 +159,13 @@
     3. Updated [google/callback/route.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/frontend/src/app/api/auth/google/callback/route.ts) and [facebook/callback/route.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/frontend/src/app/api/auth/facebook/callback/route.ts) to use `sameSite: "lax"` and emit a short-lived (300s) `oauth_refresh_token` handoff cookie (plus forwarding `user-agent` / `x-forwarded-for` in Facebook callback).
     4. Updated [callback/page.tsx](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/frontend/src/app/(auth)/login/callback/page.tsx), [client.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/frontend/src/lib/api/client.ts), and [use-auth-mutations.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/frontend/src/app/(auth)/login/services/use-auth-mutations.ts) so `/login/callback` prioritizes the fresh `token` cookie, passes `Authorization: Bearer` directly to `/auth/me`, persists `qefas_access_token` / `qefas_refresh_token`, and `executeRefreshToken()` submits `{ refreshToken }` in the POST body to `/auth/refresh` (with rotated `refreshToken` persistence).
 
+### Thursday, November 26, 2026
+- **Preserve Theme & Sidebar Toggle Preferences Across Login Storage Cleanup**:
+  - *Context*: Users toggling dark/light theme before logging in had their preference reset after signing in and routing to their dashboard.
+  - *Root Cause*: `clearStaleAuthStorage()` in [use-auth-mutations.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/frontend/src/app/(auth)/login/services/use-auth-mutations.ts) only preserved `localStorage` key `"theme"`, while `ThemeClientProvider` persists the user's selected theme under `storageKey="qefas-theme"`. As a result, `useLoginMutation` and `useLogin2FAMutation` deleted `qefas-theme` on sign-in.
+  - *Fix*: Added `"qefas-theme"` and `"qefas-sidebar-collapsed"` to `shouldPreserve` in `clearStaleAuthStorage()`.
+  - *Verification*: Verified with frontend TypeScript check (`tsc -p frontend/tsconfig.json --noEmit`, exit `0`).
+
 
 
 

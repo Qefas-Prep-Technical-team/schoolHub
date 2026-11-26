@@ -41,7 +41,7 @@ export const adminService = {
     return response.data;
   },
 
-  createStudent: async (data: { fullName: string; classId: string; schoolId: string; gender?: string }) => {
+  createStudent: async (data: { fullName: string; classId?: string; schoolId?: string; gender?: string }) => {
     const response = await apiClient.post("/admin/students", data);
     return response.data;
   },

@@ -80,7 +80,10 @@ export function middleware(req: NextRequest) {
     "/pricing",
     "/features",
     "/join",
-    "/auth"
+    "/auth",
+    "/privacy",
+    "/terms",
+    "/data-deletion",
   ];
 
   const isSystemPath = systemPaths.some(path =>

@@ -204,6 +204,7 @@ export default function ClassAttendancePage({ classData }: AttendanceTabProps) {
         else if (subStatus === 'excused') excused++;
       });
 
+      const scopedTotal = present + absent + late + excused;
       return {
         date: selectedDate.toLocaleDateString('en-CA'),
         totalStudents: total,
@@ -211,14 +212,14 @@ export default function ClassAttendancePage({ classData }: AttendanceTabProps) {
         absent,
         late,
         excused,
-        attendanceRate: total > 0 ? (present / total) * 100 : 0
+        attendanceRate: scopedTotal > 0 ? ((present + late) / scopedTotal) * 100 : 0
       };
     }
 
-    const present = attendanceRecords.filter((r: any) => r.status === 'present').length;
-    const absent = attendanceRecords.filter((r: any) => r.status === 'absent').length;
-    const late = attendanceRecords.filter((r: any) => r.status === 'late').length;
-    const excused = attendanceRecords.filter((r: any) => r.status === 'excused').length;
+    const present = attendanceRecords.filter((r: any) => String(r.status || '').toLowerCase() === 'present').length;
+    const absent = attendanceRecords.filter((r: any) => String(r.status || '').toLowerCase() === 'absent').length;
+    const late = attendanceRecords.filter((r: any) => String(r.status || '').toLowerCase() === 'late').length;
+    const excused = attendanceRecords.filter((r: any) => String(r.status || '').toLowerCase() === 'excused').length;
     
     return {
       date: selectedDate.toLocaleDateString('en-CA'),
@@ -227,7 +228,7 @@ export default function ClassAttendancePage({ classData }: AttendanceTabProps) {
       absent,
       late,
       excused,
-      attendanceRate: total > 0 ? (present / total) * 100 : (attendanceRecords.length > 0 ? 100 : 0)
+      attendanceRate: total > 0 ? ((present + late) / total) * 100 : 0
     };
   }, [attendanceRecords, selectedDate, selectedScope]);
 

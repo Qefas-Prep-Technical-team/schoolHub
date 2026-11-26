@@ -1400,11 +1400,14 @@ export const getClassStatsService = async (classId: string) => {
       return aStr === dateStr;
     });
     const total = daily.length;
-    const present = daily.filter((a) => a.status === "present").length;
+    const attended = daily.filter((a) => {
+      const s = String(a.status || "").trim().toLowerCase();
+      return s === "present" || s === "late";
+    }).length;
     return {
       date: dateStr,
       label: date.toLocaleDateString("en-US", { weekday: "short", day: "numeric" }),
-      value: total > 0 ? Math.round((present / total) * 100) : 0,
+      value: total > 0 ? Math.round((attended / total) * 100) : 0,
       total,
     };
   }).reverse();

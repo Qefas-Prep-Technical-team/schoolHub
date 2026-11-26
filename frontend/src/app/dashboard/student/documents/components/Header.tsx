@@ -13,14 +13,15 @@ interface HeaderProps {
   onMenuClick?: () => void;
 }
 
-export default function Header({ 
+export default function Header({
   title = "Documents",
   subtitle = "Manage all your school-related files in one place.",
   showNotifications = true,
   onMenuClick
 }: HeaderProps) {
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const isDark = mounted ? (resolvedTheme || theme) === "dark" : false;
 
   useEffect(() => {
     setMounted(true);
@@ -34,9 +35,9 @@ export default function Header({
           {/* Mobile menu button */}
           {onMenuClick && (
             <Button
-            link="" 
-              variant="ghost" 
-              size="icon" 
+              link=""
+              variant="ghost"
+              size="icon"
               className="md:hidden"
               onClick={onMenuClick}
             >
@@ -44,7 +45,7 @@ export default function Header({
               <span className="sr-only">Toggle menu</span>
             </Button>
           )}
-          
+
           {/* Breadcrumb/Title for mobile */}
           <div className="md:hidden">
             <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
@@ -52,33 +53,33 @@ export default function Header({
             </h1>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-2">
           {/* Theme toggle */}
           <Button
-          link=''
+            link=''
             variant="ghost"
             size="icon"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() => setTheme(isDark ? "light" : "dark")}
             className="h-9 w-9"
           >
             {mounted ? (
-              theme === "dark" ? (
+              isDark ? (
                 <Sun className="h-4 w-4" />
               ) : (
                 <Moon className="h-4 w-4" />
               )
             ) : (
-              <Sun className="h-4 w-4" />
+              <Moon className="h-4 w-4" />
             )}
             <span className="sr-only">Toggle theme</span>
           </Button>
-          
+
           {/* Notifications */}
           {showNotifications && (
             <NotificationCenter />
           )}
-          
+
           {/* User profile */}
           <div className="flex items-center gap-3">
             <div className="hidden md:flex flex-col items-end">

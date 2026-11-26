@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Home, FileSpreadsheet } from 'lucide-react';
 import OfflineGradesDashboard from './components/OfflineGradesDashboard';
@@ -38,7 +38,9 @@ export default function OfflineGradesPage() {
 
       {/* Main Dashboard Workspace */}
       <main>
-        <OfflineGradesDashboard />
+        <Suspense fallback={null}>
+          <OfflineGradesDashboard />
+        </Suspense>
       </main>
     </div>
   );

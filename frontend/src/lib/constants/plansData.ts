@@ -23,7 +23,7 @@ export const PRICING_PLANS = [
         "id": "parents-essential",
         "type": "essential",
         "name": "Parent Essential",
-        "pricing": { "monthly": 1500, "yearly": 15000 },
+        "pricing": { "monthly": 1500, "yearly": 14400 },
         "description": "Enhanced oversight and multi-child support for active parents",
         "features": [
           "Link up to 3 students",
@@ -40,7 +40,7 @@ export const PRICING_PLANS = [
         "id": "parents-pro",
         "type": "pro",
         "name": "Parent Professional",
-        "pricing": { "monthly": 3000, "yearly": 30000 },
+        "pricing": { "monthly": 3000, "yearly": 28800 },
         "description": "Comprehensive tracking for large families and educational planners",
         "features": [
           "Unlimited student links",
@@ -79,7 +79,7 @@ export const PRICING_PLANS = [
         "id": "students-essential",
         "type": "essential",
         "name": "Student Essential",
-        "pricing": { "monthly": 1000, "yearly": 10000 },
+        "pricing": { "monthly": 1000, "yearly": 9600 },
         "description": "Boosted learning tools for dedicated academic progress",
         "features": [
           "Advanced study planner",
@@ -96,7 +96,7 @@ export const PRICING_PLANS = [
         "id": "students-pro",
         "type": "pro",
         "name": "Student Professional",
-        "pricing": { "monthly": 2000, "yearly": 20000 },
+        "pricing": { "monthly": 2000, "yearly": 19200 },
         "description": "Maximum learning potential with AI assistance and deeper data",
         "features": [
           "AI-driven study recommendations",
@@ -137,7 +137,7 @@ export const PRICING_PLANS = [
         "id": "schools-starter",
         "type": "starter",
         "name": "Institutional Starter",
-        "pricing": { "monthly": 5000, "yearly": 50000 },
+        "pricing": { "monthly": 5000, "yearly": 48000 },
         "description": "Comprehensive management for small institutions and private academies",
         "features": [
           "Enhanced Admin Control",
@@ -156,7 +156,7 @@ export const PRICING_PLANS = [
         "id": "schools-growth",
         "type": "growth",
         "name": "Institutional Growth",
-        "pricing": { "monthly": 15000, "yearly": 150000 },
+        "pricing": { "monthly": 15000, "yearly": 144000 },
         "description": "Scalable infrastructure for established schools with expanding departments",
         "features": [
           "Unlimited Administrator Access",
@@ -197,7 +197,7 @@ export const PRICING_PLANS = [
         "id": "teachers-essential",
         "type": "essential",
         "name": "Educator Essential",
-        "pricing": { "monthly": 2000, "yearly": 20000 },
+        "pricing": { "monthly": 2000, "yearly": 19200 },
         "description": "Standardized toolset for individual teachers and educational creators",
         "features": [
           "Digital Course Creation",
@@ -215,7 +215,7 @@ export const PRICING_PLANS = [
         "id": "teachers-pro",
         "type": "pro",
         "name": "Educator Professional",
-        "pricing": { "monthly": 4000, "yearly": 40000 },
+        "pricing": { "monthly": 4000, "yearly": 38400 },
         "description": "Advanced autonomy for private tutors and independent educators",
         "features": [
           "Personalized Teacher Profile",

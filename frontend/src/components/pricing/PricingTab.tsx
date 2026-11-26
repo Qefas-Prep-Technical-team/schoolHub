@@ -11,6 +11,8 @@ import { usePublicPlatformSettings } from '@/lib/api/hooks/usePlatformGovernance
 import { Sparkles } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import type { PricingData } from '../Types/Pricing';
+
 interface PricingTabProps {
     billingType: 'monthly' | 'yearly';
     setBillingType: (type: 'monthly' | 'yearly') => void;
@@ -18,12 +20,18 @@ interface PricingTabProps {
     currentPlanPrice?: number;
     lastPaymentDate?: string | Date | null;
     isSetupMode?: boolean;
+    initialPlans?: PricingData[];
+    initialSettings?: Record<string, unknown> | null;
 }
 
-export default function PricingTab({ isSetupMode = false }: PricingTabProps) {
+export default function PricingTab({
+    isSetupMode = false,
+    initialPlans,
+    initialSettings,
+}: PricingTabProps) {
     const queryClient = useQueryClient();
-    const { data: rawData, isLoading } = useFetchPricing();
-    const { data: settings, isLoading: isSettingsLoading } = usePublicPlatformSettings();
+    const { data: rawData, isLoading } = useFetchPricing(initialPlans);
+    const { data: settings, isLoading: isSettingsLoading } = usePublicPlatformSettings(initialSettings);
     const data = React.useMemo(() => pricingResolver(rawData), [rawData]);
     const { userType, isAuthenticated } = useAuthStore();
     const [value, setValue] = React.useState(0);
@@ -77,7 +85,9 @@ export default function PricingTab({ isSetupMode = false }: PricingTabProps) {
         teachers: 'Teachers',
     };
 
-    const isAnyLoading = isLoading || isSettingsLoading;
+    const isAnyLoading =
+        (isLoading && data.length === 0) ||
+        (isSettingsLoading && settings === undefined);
 
     return (
         <Box className="w-full flex flex-col items-center">
@@ -116,16 +126,16 @@ export default function PricingTab({ isSetupMode = false }: PricingTabProps) {
             )}
 
             {/* Cards Grid */}
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                     key={value}
-                    initial={{ opacity: 0, y: 16 }}
+                    initial={false}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -16 }}
-                    transition={{ duration: 0.35, ease: 'easeOut' }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ duration: 0.25, ease: 'easeOut' }}
                     className="w-full max-w-6xl"
                 >
-                    {isSettingsLoading || isLoading ? (
+                    {isAnyLoading ? (
                         /* Skeleton loaders */
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                             {Array.from({ length: 3 }).map((_, i) => (
@@ -149,7 +159,7 @@ export default function PricingTab({ isSetupMode = false }: PricingTabProps) {
                             </div>
                         </div>
                     ) : (
-                        <div className={`grid gap-6
+                        <div className={`grid items-stretch gap-6
                             ${filteredData?.tabs.length === 1 ? 'grid-cols-1 max-w-sm mx-auto' : ''}
                             ${filteredData?.tabs.length === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto' : ''}
                             ${(filteredData?.tabs.length ?? 0) >= 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : ''}
@@ -168,7 +178,7 @@ export default function PricingTab({ isSetupMode = false }: PricingTabProps) {
                 </motion.div>
             </AnimatePresence>
 
-            {!isSettingsLoading && !isLoading && filteredData?.tabs && filteredData.tabs.length > 0 && (
+            {!isAnyLoading && filteredData?.tabs && filteredData.tabs.length > 0 && (
                 <PlanComparisonTable plans={filteredData.tabs as any} />
             )}
         </Box>

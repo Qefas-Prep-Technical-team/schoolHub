@@ -13,6 +13,7 @@ export const TutorialFaqSchema = z.object({
 
 export const TutorialItemSchema = z.object({
   id: z.string().min(1, "ID is required"),
+  slug: z.string().min(1).optional(),
   title: z.string().min(1, "Title is required"),
   summary: z.string().min(1, "Summary is required"),
   role: z.enum(["ALL", "ADMIN", "TEACHER", "STUDENT", "PARENT"]),

@@ -202,6 +202,31 @@ export default function EditIdentityConnectivitySection({
             />
           </div>
         </div>
+
+        <div className="space-y-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+          <EditSectionHeader
+            title="Public Portal Legal Links"
+            desc="Optional custom legal pages shown in your school's public website footer and inquiry form."
+            icon={Globe}
+            small
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormInput
+              label="Privacy Policy URL (Optional)"
+              placeholder="https://myschool.com/privacy (defaults to /privacy)"
+              value={schoolData.socialLinks?.privacyPolicyUrl || ''}
+              onChange={(val) => onChange('socialLinks.privacyPolicyUrl', val)}
+              type="url"
+            />
+            <FormInput
+              label="Terms of Service URL (Optional)"
+              placeholder="https://myschool.com/terms (defaults to /terms)"
+              value={schoolData.socialLinks?.termsOfServiceUrl || ''}
+              onChange={(val) => onChange('socialLinks.termsOfServiceUrl', val)}
+              type="url"
+            />
+          </div>
+        </div>
       </div>
     </>
   );

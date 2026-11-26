@@ -283,13 +283,45 @@ export default function PricingPlanEditorModal({ plan, isOpen, onClose }: Pricin
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-[9px] font-bold text-slate-400">Yearly (NGN)</Label>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <Label className="text-[9px] font-bold text-slate-400">Yearly (NGN)</Label>
+                                        {Number(formData.monthlyPrice) > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const monthly = Number(formData.monthlyPrice);
+                                                    if (!Number.isNaN(monthly) && monthly > 0) {
+                                                        setFormData({
+                                                            ...formData,
+                                                            yearlyPrice: Math.round(monthly * 12 * 0.8),
+                                                        });
+                                                    }
+                                                }}
+                                                className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 hover:underline"
+                                            >
+                                                Apply 20% off (₦{Math.round(Number(formData.monthlyPrice) * 12 * 0.8).toLocaleString()})
+                                            </button>
+                                        )}
+                                    </div>
                                     <Input 
                                         type="number"
                                         value={formData.yearlyPrice} 
                                         onChange={(e) => setFormData({ ...formData, yearlyPrice: e.target.value })}
                                         className="rounded-xl border-slate-200 dark:border-slate-800 font-black h-12"
                                     />
+                                    {Number(formData.monthlyPrice) > 0 && Number(formData.yearlyPrice) > 0 && (
+                                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                            Effective discount:{" "}
+                                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                                {(
+                                                    ((Number(formData.monthlyPrice) * 12 - Number(formData.yearlyPrice)) /
+                                                        (Number(formData.monthlyPrice) * 12)) *
+                                                    100
+                                                ).toFixed(1).replace(/\.0$/, "")}%
+                                            </span>{" "}
+                                            vs 12× monthly (₦{(Number(formData.monthlyPrice) * 12).toLocaleString()}/yr)
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         </div>

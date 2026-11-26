@@ -13,7 +13,6 @@ interface PerformanceAnalysis {
 
 interface AdminHeroBannerProps {
   schoolName: string;
-  adminName: string;
   currentTerm: string;
   currentSession: string;
   analysis?: PerformanceAnalysis | null;
@@ -23,7 +22,6 @@ interface AdminHeroBannerProps {
 
 export default function AdminHeroBanner({
   schoolName,
-  adminName,
   currentTerm,
   currentSession,
   analysis,
@@ -84,7 +82,7 @@ export default function AdminHeroBanner({
             {schoolName}
           </p>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight leading-tight">
-            Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-indigo-300">{adminName}</span>
+            Welcome back
           </h2>
         </div>
 

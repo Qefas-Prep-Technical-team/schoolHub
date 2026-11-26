@@ -11,8 +11,9 @@ import { Sun, Moon } from 'lucide-react'
 
 export default function Navbar() {
     const pathname = usePathname();
-    const { theme, setTheme } = useTheme();
+    const { theme, resolvedTheme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
+    const isDark = mounted ? (resolvedTheme || theme) === 'dark' : false;
 
     // Avoid hydration mismatch
     useEffect(() => setMounted(true), []);
@@ -48,10 +49,10 @@ export default function Navbar() {
                 {/* Dark Mode Toggle */}
                 {mounted && (
                     <button
-                        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                        onClick={() => setTheme(isDark ? 'light' : 'dark')}
                         className="p-2 rounded bg-gray-700 text-white hover:bg-gray-600"
                     >
-                        {theme === 'dark' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+                        {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
                     </button>
                 )}
 

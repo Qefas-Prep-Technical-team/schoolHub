@@ -32,47 +32,75 @@ import VideoPlayer from "@/components/ui/VideoPlayer";
 import LaTeXRenderer from "@/components/ui/LaTeXRenderer";
 import {
   TutorialItem,
-  INITIAL_TUTORIALS,
-  getStoredTutorials,
-  fetchTutorialsFromDatabase
+  fetchTutorialByIdFromDatabase,
+  fetchTutorialsFromDatabase,
+  generateTutorialSlug,
+  getTutorialSlug
 } from "@/lib/tutorials/tutorialData";
 
 export default function TutorialDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const tutorialId = params?.id as string;
+  const tutorialParam = decodeURIComponent(String(params?.id || ""));
 
-  const [tutorials, setTutorials] = useState<TutorialItem[]>(INITIAL_TUTORIALS);
+  const [tutorials, setTutorials] = useState<TutorialItem[]>([]);
+  const [directTutorial, setDirectTutorial] = useState<TutorialItem | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  // Sync tutorials from database and live updates
+  // Fetch tutorial and related catalog strictly from the database
   useEffect(() => {
-    setTutorials(getStoredTutorials());
+    let isMounted = true;
+    setIsLoading(true);
 
-    // Fetch authoritative tutorial catalog from database
-    fetchTutorialsFromDatabase()
-      .then((dbData) => {
-        if (dbData && dbData.length > 0) {
-          setTutorials(dbData);
-        }
+    Promise.all([
+      tutorialParam ? fetchTutorialByIdFromDatabase(tutorialParam) : Promise.resolve(null),
+      fetchTutorialsFromDatabase().catch(() => [])
+    ])
+      .then(([single, all]) => {
+        if (!isMounted) return;
+        setDirectTutorial(single);
+        setTutorials(Array.isArray(all) ? all : []);
       })
-      .catch((err) => {
-        console.warn("Could not sync tutorials from database:", err);
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false);
+        }
       });
 
     const handleUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<TutorialItem[]>;
-      if (customEvent.detail) {
+      if (Array.isArray(customEvent.detail)) {
         setTutorials(customEvent.detail);
       }
     };
     window.addEventListener("qefas_tutorials_updated", handleUpdate);
-    return () => window.removeEventListener("qefas_tutorials_updated", handleUpdate);
-  }, []);
+    return () => {
+      isMounted = false;
+      window.removeEventListener("qefas_tutorials_updated", handleUpdate);
+    };
+  }, [tutorialParam]);
 
   const tutorial = useMemo(() => {
-    return tutorials.find((t) => t.id === tutorialId);
-  }, [tutorials, tutorialId]);
+    const normalizedParam = tutorialParam.trim().toLowerCase();
+    return (
+      tutorials.find(
+        (t) =>
+          (t.slug && t.slug.toLowerCase() === normalizedParam) ||
+          t.id.toLowerCase() === normalizedParam ||
+          generateTutorialSlug(t.title).toLowerCase() === normalizedParam
+      ) || directTutorial
+    );
+  }, [tutorials, directTutorial, tutorialParam]);
+
+  // Keep the URL slug synchronized with the tutorial's content slug
+  useEffect(() => {
+    if (!tutorial) return;
+    const canonicalSlug = getTutorialSlug(tutorial);
+    if (canonicalSlug && tutorialParam && canonicalSlug !== tutorialParam) {
+      router.replace(`/tutorials/${canonicalSlug}`);
+    }
+  }, [tutorial, tutorialParam, router]);
 
   // Related tutorials (same role or same category, excluding current)
   const relatedTutorials = useMemo(() => {
@@ -130,6 +158,18 @@ export default function TutorialDetailPage() {
         };
     }
   };
+
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-white font-['Lexend'] pt-28 pb-24 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto space-y-6 animate-pulse">
+          <div className="h-6 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
+          <div className="h-10 w-2/3 rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <div className="aspect-video w-full rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        </div>
+      </main>
+    );
+  }
 
   if (!tutorial) {
     return (
@@ -371,7 +411,7 @@ export default function TutorialDetailPage() {
               {relatedTutorials.map((item) => (
                 <Link
                   key={item.id}
-                  href={`/tutorials/${item.id}`}
+                  href={`/tutorials/${getTutorialSlug(item)}`}
                   className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-md hover:border-blue-500/50 transition-all flex flex-col group"
                 >
                   <div className="relative aspect-video bg-slate-950 overflow-hidden">

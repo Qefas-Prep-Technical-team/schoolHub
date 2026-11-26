@@ -4,19 +4,32 @@ import prisma from "../../config/database";
 // Fallback key if not provided in env
 const resend = new Resend(process.env.RESEND_API_KEY || "re_placeholder");
 
-export type EmailType = 
-  | "SUBSCRIPTION_EXPIRY_WARNING_7" 
-  | "SUBSCRIPTION_EXPIRY_WARNING_3" 
-  | "SUBSCRIPTION_EXPIRY_WARNING_1" 
-  | "SUBSCRIPTION_EXPIRED" 
-  | "GENERAL_ALERT";
+export type EmailType =
+  | "SUBSCRIPTION_EXPIRY_WARNING_7"
+  | "SUBSCRIPTION_EXPIRY_WARNING_3"
+  | "SUBSCRIPTION_EXPIRY_WARNING_1"
+  | "SUBSCRIPTION_EXPIRED"
+  | "GENERAL_ALERT"
+  | "WEBSITE_INQUIRY";
 
 interface SendEmailInput {
   schoolId: string;
   to: string;
   subject: string;
   body: string;
+  text?: string;
+  replyTo?: string;
+  fromName?: string;
   type: EmailType;
+}
+
+function resolveSenderHeader(defaultFrom: string, fromName?: string): string {
+  const trimmed = defaultFrom.trim();
+  if (!fromName) return trimmed;
+  const emailMatch = trimmed.match(/<([^>]+)>/);
+  const rawAddress = emailMatch ? emailMatch[1].trim() : trimmed;
+  const safeName = fromName.replace(/["<>]/g, "").trim();
+  return safeName ? `${safeName} <${rawAddress}>` : trimmed;
 }
 
 export class MailService {
@@ -25,11 +38,12 @@ export class MailService {
    */
   static async sendSchoolEmail(input: SendEmailInput) {
     const isTest = process.env.RESEND_TEST?.trim() === "true";
-    
+
     // In sandbox/test mode without domain verification, Resend only allows sending from onboarding@resend.dev
-    const sender = isTest
+    const baseFrom = isTest
       ? "Qefas Hub <onboarding@resend.dev>"
-      : (process.env.MAIL_FROM as string)?.trim() || "Qefas Hub <onboarding@resend.dev>";
+      : (process.env.MAIL_FROM as string)?.trim() || "Qefas Hub <noreply@qefashub.com>";
+    const sender = resolveSenderHeader(baseFrom, input.fromName);
 
     // In test mode, reroute to the verified test email so Resend does not reject with 403
     const recipient = isTest
@@ -45,8 +59,10 @@ export class MailService {
       const { data, error } = await resend.emails.send({
         from: sender,
         to: recipient,
+        ...(input.replyTo ? { replyTo: input.replyTo } : {}),
         subject: deliverySubject,
         html: input.body,
+        ...(input.text ? { text: input.text } : {}),
       });
 
       // 2. Log to database with actual recipient target
@@ -69,7 +85,8 @@ export class MailService {
 
       console.log(`[MailService] Email sent successfully to ${recipient} (intended for: ${input.to}) for school ${input.schoolId}`);
       return { success: true, log, data };
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : "Unknown error";
       console.error(`[MailService] Critical error sending email to ${input.to}:`, err);
 
       // Log failure to database
@@ -81,11 +98,11 @@ export class MailService {
           body: input.body,
           type: input.type,
           status: "FAILED",
-          error: err.message || "Unknown error",
+          error: errorMessage,
         },
       });
 
-      return { success: false, error: err.message, log };
+      return { success: false, error: errorMessage, log };
     }
   }
 }

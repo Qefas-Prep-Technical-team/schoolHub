@@ -17,12 +17,13 @@ import { useAuthStore } from "@/app/(auth)/login/services/auth-store";
 import { authAPI } from "@/app/(auth)/login/services/auth-api";
 import { linkService } from "@/lib/api/services/linkService";
 import { toast } from "react-toastify";
+import LegalDocumentModal from "@/components/legal/LegalDocumentModal";
 
 /* ─── Design tokens — Parent = Orange ─── */
-const ORANGE      = '#ea580c'; // orange-600
+const ORANGE = '#ea580c'; // orange-600
 const ORANGE_DARK = '#9a3412'; // orange-800
 const ORANGE_LITE = '#ffedd5'; // orange-100
-const ORANGE_MID  = '#f97316'; // orange-500
+const ORANGE_MID = '#f97316'; // orange-500
 
 const featureCards = [
   {
@@ -43,21 +44,21 @@ const featureCards = [
 ];
 
 const trustBadges = [
-  { label: '2M+',    sublabel: 'Parents', icon: 'family_restroom' },
+  { label: '2M+', sublabel: 'Parents', icon: 'family_restroom' },
   { label: 'Secure', sublabel: 'Data', icon: 'verified_user' },
-  { label: '100%',   sublabel: 'Free Tools', icon: 'redeem' },
+  { label: '100%', sublabel: 'Free Tools', icon: 'redeem' },
 ];
 
 export default function ParentCard() {
-  const [showPassword,        setShowPassword]        = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [showOverlay,         setShowOverlay]         = useState(false);
-  const [showPrivacyModal,    setShowPrivacyModal]    = useState(false);
-  const [showTermsModal,      setShowTermsModal]      = useState(false);
-  const [showOptional,        setShowOptional]        = useState(false);
-  const [activeFeature,       setActiveFeature]       = useState(0);
-  const [isLinkingStudent,    setIsLinkingStudent]    = useState(false);
-  
+  const [showOverlay, setShowOverlay] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showOptional, setShowOptional] = useState(false);
+  const [activeFeature, setActiveFeature] = useState(0);
+  const [isLinkingStudent, setIsLinkingStudent] = useState(false);
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, user, isInitialized, clearAuth } = useAuthStore();
@@ -275,7 +276,7 @@ export default function ParentCard() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await authAPI.logout().catch(() => {});
+                      await authAPI.logout().catch(() => { });
                       clearAuth();
                       window.location.reload();
                     }}
@@ -309,7 +310,7 @@ export default function ParentCard() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await authAPI.logout().catch(() => {});
+                      await authAPI.logout().catch(() => { });
                       clearAuth();
                       window.location.reload();
                     }}
@@ -321,173 +322,172 @@ export default function ParentCard() {
               </div>
             )
           ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col gap-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col gap-4">
 
-            {/* Row 1: Full Name + Email */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Full Name" icon="person" error={errors.fullName?.message}>
-                <input
-                  {...register('fullName')}
-                  placeholder="John Doe"
-                  disabled={isPending}
-                  className={inputCls(!!errors.fullName)}
-                />
-              </Field>
-              <Field label="Email" icon="mail" error={errors.email?.message}>
-                <input
-                  {...register('email')}
-                  type="email"
-                  placeholder="you@email.com"
-                  disabled={isPending}
-                  className={inputCls(!!errors.email)}
-                />
-              </Field>
-            </div>
-
-            {/* Row 2: Password + Confirm */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Password" icon="lock" error={errors.password?.message}>
-                <div className="relative">
+              {/* Row 1: Full Name + Email */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Full Name" icon="person" error={errors.fullName?.message}>
                   <input
-                    type={showPassword ? 'text' : 'password'}
-                    {...register('password')}
-                    placeholder="••••••••"
+                    {...register('fullName')}
+                    placeholder="John Doe"
                     disabled={isPending}
-                    className={`${inputCls(!!errors.password)} pr-11`}
+                    className={inputCls(!!errors.fullName)}
                   />
-                  <EyeBtn show={showPassword} toggle={() => setShowPassword(p => !p)} />
-                </div>
-              </Field>
-
-              <Field label="Confirm Password" icon="lock_reset" error={errors.confirmPassword?.message}>
-                <div className="relative">
+                </Field>
+                <Field label="Email" icon="mail" error={errors.email?.message}>
                   <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    {...register('confirmPassword')}
-                    placeholder="••••••••"
+                    {...register('email')}
+                    type="email"
+                    placeholder="you@email.com"
                     disabled={isPending}
-                    className={`${inputCls(!!errors.confirmPassword)} pr-11`}
+                    className={inputCls(!!errors.email)}
                   />
-                  <EyeBtn show={showConfirmPassword} toggle={() => setShowConfirmPassword(p => !p)} />
-                </div>
-              </Field>
-            </div>
+                </Field>
+              </div>
 
-            {/* Optional Fields Accordion */}
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden mt-2">
-              <button
-                type="button"
-                onClick={() => setShowOptional(!showOptional)}
-                className="w-full flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              {/* Row 2: Password + Confirm */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Password" icon="lock" error={errors.password?.message}>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      {...register('password')}
+                      placeholder="••••••••"
+                      disabled={isPending}
+                      className={`${inputCls(!!errors.password)} pr-11`}
+                    />
+                    <EyeBtn show={showPassword} toggle={() => setShowPassword(p => !p)} />
+                  </div>
+                </Field>
+
+                <Field label="Confirm Password" icon="lock_reset" error={errors.confirmPassword?.message}>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      {...register('confirmPassword')}
+                      placeholder="••••••••"
+                      disabled={isPending}
+                      className={`${inputCls(!!errors.confirmPassword)} pr-11`}
+                    />
+                    <EyeBtn show={showConfirmPassword} toggle={() => setShowConfirmPassword(p => !p)} />
+                  </div>
+                </Field>
+              </div>
+
+              {/* Optional Fields Accordion */}
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden mt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowOptional(!showOptional)}
+                  className="w-full flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-slate-500 dark:text-slate-400 text-[18px]">settings</span>
+                    <span className="text-[14px] font-medium text-slate-800 dark:text-slate-200">Optional Information</span>
+                  </div>
+                  <span className={`material-symbols-outlined text-slate-500 dark:text-slate-400 transition-transform duration-300 ${showOptional ? 'rotate-180' : ''}`}>
+                    expand_more
+                  </span>
+                </button>
+
+                <div className={`transition-all duration-300 ease-in-out bg-white dark:bg-slate-900 ${showOptional ? 'max-h-[500px] opacity-100 p-4 border-t border-slate-200 dark:border-slate-700' : 'max-h-0 opacity-0 pointer-events-none'}`}>
+                  <div className="grid grid-cols-1 gap-4">
+                    <Field
+                      label={<>Student Code <span className="font-normal text-slate-400 dark:text-slate-500">(Link your child)</span></>}
+                      icon="badge"
+                      error={errors.studentCode?.message}
+                    >
+                      <input
+                        {...register('studentCode')}
+                        placeholder="stu-123456"
+                        disabled={isPending}
+                        className={inputCls(!!errors.studentCode)}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </div>
+
+              {/* Terms */}
+              <label
+                htmlFor="parent-terms"
+                className={`group flex items-start gap-3.5 p-3.5 rounded-2xl border cursor-pointer transition-all duration-200 select-none shadow-sm ${errors.acceptTerms
+                    ? 'border-red-300 dark:border-red-800 bg-red-50/40 dark:bg-red-950/20 ring-1 ring-red-400/30'
+                    : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 hover:border-orange-300 dark:hover:border-orange-700/60 hover:bg-orange-50/20 dark:hover:bg-orange-950/15'
+                  }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-slate-500 dark:text-slate-400 text-[18px]">settings</span>
-                  <span className="text-[14px] font-medium text-slate-800 dark:text-slate-200">Optional Information</span>
+                <div className="relative mt-0.5 shrink-0">
+                  <input
+                    type="checkbox"
+                    id="parent-terms"
+                    {...register('acceptTerms')}
+                    className="peer sr-only"
+                  />
+                  <div
+                    className="w-5 h-5 rounded-lg border-2 flex items-center justify-center transition-all duration-200 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 group-hover:border-orange-400 dark:group-hover:border-orange-600 peer-checked:border-orange-600 peer-checked:bg-orange-600 peer-checked:shadow-sm peer-checked:shadow-orange-500/30"
+                  >
+                    <span className="material-symbols-outlined text-[14px] font-black scale-0 peer-checked:scale-100 text-white transition-transform duration-200">
+                      check
+                    </span>
+                  </div>
                 </div>
-                <span className={`material-symbols-outlined text-slate-500 dark:text-slate-400 transition-transform duration-300 ${showOptional ? 'rotate-180' : ''}`}>
-                  expand_more
+                <span className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed font-normal pt-0.5">
+                  I agree to the{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setShowTermsModal(true); }}
+                    className="font-semibold hover:underline underline-offset-2 transition-opacity"
+                    style={{ color: ORANGE }}
+                  >
+                    Terms of Service
+                  </button>
+                  {' '}and{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setShowPrivacyModal(true); }}
+                    className="font-semibold hover:underline underline-offset-2 transition-opacity"
+                    style={{ color: ORANGE }}
+                  >
+                    Privacy Policy
+                  </button>
+                </span>
+              </label>
+              {errors.acceptTerms && (
+                <p className="text-red-500 text-xs -mt-3">{errors.acceptTerms.message}</p>
+              )}
+
+              {/* CTA button */}
+              <button
+                type="submit"
+                disabled={isPending}
+                className="mt-2 w-full rounded-xl text-white text-[15px] font-semibold tracking-wide transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 relative overflow-hidden group"
+                style={{ background: `linear-gradient(135deg, ${ORANGE_DARK} 0%, ${ORANGE} 100%)`, height: '52px' }}
+              >
+                {/* hover shimmer */}
+                <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                <span className="relative flex items-center gap-2">
+                  {isPending ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Creating your account…
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[18px]">family_restroom</span>
+                      Create Parent Account
+                    </>
+                  )}
                 </span>
               </button>
 
-              <div className={`transition-all duration-300 ease-in-out bg-white dark:bg-slate-900 ${showOptional ? 'max-h-[500px] opacity-100 p-4 border-t border-slate-200 dark:border-slate-700' : 'max-h-0 opacity-0 pointer-events-none'}`}>
-                <div className="grid grid-cols-1 gap-4">
-                  <Field
-                    label={<>Student Code <span className="font-normal text-slate-400 dark:text-slate-500">(Link your child)</span></>}
-                    icon="badge"
-                    error={errors.studentCode?.message}
-                  >
-                    <input
-                      {...register('studentCode')}
-                      placeholder="stu-123456"
-                      disabled={isPending}
-                      className={inputCls(!!errors.studentCode)}
-                    />
-                  </Field>
-                </div>
+              <SocialAuthRow userType="parent" mode="signup" />
+
+              {/* Footer */}
+              <div className="flex items-center justify-center gap-1.5 mt-auto pt-2">
+                <span className="material-symbols-outlined text-[14px] text-slate-400 dark:text-slate-500">mail</span>
+                <span className="text-[12px] text-slate-400 dark:text-slate-500">help@qefashub.com</span>
               </div>
-            </div>
-
-            {/* Terms */}
-            <label
-              htmlFor="parent-terms"
-              className={`group flex items-start gap-3.5 p-3.5 rounded-2xl border cursor-pointer transition-all duration-200 select-none shadow-sm ${
-                errors.acceptTerms
-                  ? 'border-red-300 dark:border-red-800 bg-red-50/40 dark:bg-red-950/20 ring-1 ring-red-400/30'
-                  : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 hover:border-orange-300 dark:hover:border-orange-700/60 hover:bg-orange-50/20 dark:hover:bg-orange-950/15'
-              }`}
-            >
-              <div className="relative mt-0.5 shrink-0">
-                <input
-                  type="checkbox"
-                  id="parent-terms"
-                  {...register('acceptTerms')}
-                  className="peer sr-only"
-                />
-                <div
-                  className="w-5 h-5 rounded-lg border-2 flex items-center justify-center transition-all duration-200 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 group-hover:border-orange-400 dark:group-hover:border-orange-600 peer-checked:border-orange-600 peer-checked:bg-orange-600 peer-checked:shadow-sm peer-checked:shadow-orange-500/30"
-                >
-                  <span className="material-symbols-outlined text-[14px] font-black scale-0 peer-checked:scale-100 text-white transition-transform duration-200">
-                    check
-                  </span>
-                </div>
-              </div>
-              <span className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed font-normal pt-0.5">
-                I agree to the{' '}
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); setShowTermsModal(true); }}
-                  className="font-semibold hover:underline underline-offset-2 transition-opacity"
-                  style={{ color: ORANGE }}
-                >
-                  Terms of Service
-                </button>
-                {' '}and{' '}
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); setShowPrivacyModal(true); }}
-                  className="font-semibold hover:underline underline-offset-2 transition-opacity"
-                  style={{ color: ORANGE }}
-                >
-                  Privacy Policy
-                </button>
-              </span>
-            </label>
-            {errors.acceptTerms && (
-              <p className="text-red-500 text-xs -mt-3">{errors.acceptTerms.message}</p>
-            )}
-
-            {/* CTA button */}
-            <button
-              type="submit"
-              disabled={isPending}
-              className="mt-2 w-full rounded-xl text-white text-[15px] font-semibold tracking-wide transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 relative overflow-hidden group"
-              style={{ background: `linear-gradient(135deg, ${ORANGE_DARK} 0%, ${ORANGE} 100%)`, height: '52px' }}
-            >
-              {/* hover shimmer */}
-              <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <span className="relative flex items-center gap-2">
-                {isPending ? (
-                  <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Creating your account…
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-[18px]">family_restroom</span>
-                    Create Parent Account
-                  </>
-                )}
-              </span>
-            </button>
-
-            <SocialAuthRow userType="parent" mode="signup" />
-
-            {/* Footer */}
-            <div className="flex items-center justify-center gap-1.5 mt-auto pt-2">
-              <span className="material-symbols-outlined text-[14px] text-slate-400 dark:text-slate-500">mail</span>
-              <span className="text-[12px] text-slate-400 dark:text-slate-500">help@qefashub.com</span>
-            </div>
-          </form>
+            </form>
           )}
         </div>
 
@@ -577,7 +577,7 @@ export default function ParentCard() {
                     onClick={() => setActiveFeature(i)}
                     className="rounded-full transition-all duration-300"
                     style={{
-                      width:  i === activeFeature ? '20px' : '6px',
+                      width: i === activeFeature ? '20px' : '6px',
                       height: '6px',
                       background: i === activeFeature ? '#fdba74' : 'rgba(255,255,255,0.3)',
                     }}
@@ -606,8 +606,20 @@ export default function ParentCard() {
         </div>
       </div>
 
-      <PrivacyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
-      <TermsModal   isOpen={showTermsModal}   onClose={() => setShowTermsModal(false)} />
+      <LegalDocumentModal
+        isOpen={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+        documentType="privacy"
+        accentColor={ORANGE}
+        accentDarkColor={ORANGE_DARK}
+      />
+      <LegalDocumentModal
+        isOpen={showTermsModal}
+        onClose={() => setShowTermsModal(false)}
+        documentType="terms"
+        accentColor={ORANGE}
+        accentDarkColor={ORANGE_DARK}
+      />
     </>
   );
 }
@@ -661,88 +673,3 @@ function EyeBtn({ show, toggle }: { show: boolean; toggle: () => void }) {
     </button>
   );
 }
-
-/* ─── Shared modal wrapper ─── */
-function ModalShell({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 dark:bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl dark:shadow-none dark:ring-1 dark:ring-slate-800 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function ModalHeader({ icon, title, onClose }: { icon: string; title: string; onClose: () => void }) {
-  return (
-    <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
-      <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-        <span className="material-symbols-outlined text-[20px]" style={{ color: ORANGE }}>{icon}</span>
-        {title}
-      </h3>
-      <button
-        onClick={onClose}
-        className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-500 dark:text-slate-400"
-      >
-        <span className="material-symbols-outlined text-[20px]">close</span>
-      </button>
-    </div>
-  );
-}
-
-function ModalFooter({ label, onClose }: { label: string; onClose: () => void }) {
-  return (
-    <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
-      <button
-        onClick={onClose}
-        className="w-full py-3 text-white font-semibold rounded-xl hover:opacity-90 transition-opacity"
-        style={{ background: `linear-gradient(135deg, ${ORANGE_DARK} 0%, ${ORANGE} 100%)` }}
-      >
-        {label}
-      </button>
-    </div>
-  );
-}
-
-/* ─── Privacy Modal ─── */
-const PrivacyModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
-  if (!isOpen) return null;
-  return (
-    <ModalShell onClose={onClose}>
-      <ModalHeader icon="security" title="Privacy Policy" onClose={onClose} />
-      <div className="p-6 max-h-[60vh] overflow-y-auto text-sm leading-relaxed text-slate-600 dark:text-slate-400 space-y-3">
-        <p className="font-semibold text-slate-900 dark:text-white">Last Updated: May 9, 2026</p>
-        <p>Your privacy is important to us. We collect minimal data required for school management, including your name, email, and institutional details.</p>
-        <p>We do not sell your data to third parties. All data is encrypted and stored securely on our servers.</p>
-        <p>We use your information to:</p>
-        <ul className="list-disc ml-5 space-y-1">
-          <li>Provide and maintain our Service</li>
-          <li>Notify you about changes to our Service</li>
-          <li>Provide customer support</li>
-          <li>Gather analysis to improve our Service</li>
-        </ul>
-        <p>By using Qefas Hub, you consent to our data collection practices as outlined in this policy.</p>
-      </div>
-      <ModalFooter label="I Understand" onClose={onClose} />
-    </ModalShell>
-  );
-};
-
-/* ─── Terms Modal ─── */
-const TermsModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
-  if (!isOpen) return null;
-  return (
-    <ModalShell onClose={onClose}>
-      <ModalHeader icon="gavel" title="Terms of Service" onClose={onClose} />
-      <div className="p-6 max-h-[60vh] overflow-y-auto text-sm leading-relaxed text-slate-600 dark:text-slate-400 space-y-3">
-        <p className="font-semibold text-slate-900 dark:text-white">Last Updated: May 9, 2026</p>
-        <p>By using Qefas Hub, you agree to provide accurate information and use the platform for educational management purposes only.</p>
-        <p>Unauthorized use, data scraping, or any attempt to compromise the security of the platform is strictly prohibited.</p>
-        <p>Users are responsible for maintaining the confidentiality of their account and password. You agree to accept responsibility for all activities that occur under your account.</p>
-        <p>We reserve the right to terminate accounts that violate these terms or engage in behavior harmful to other users or the platform.</p>
-        <p>Qefas Hub is provided &ldquo;as is&rdquo; without any warranties of any kind, either express or implied.</p>
-      </div>
-      <ModalFooter label="Accept Terms" onClose={onClose} />
-    </ModalShell>
-  );
-};

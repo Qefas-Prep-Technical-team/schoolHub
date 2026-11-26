@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Lexend } from "next/font/google";
 import "./globals.css";
 import NavBar from "@/components/reusable/NavBar";
@@ -105,7 +106,7 @@ export default function RootLayout({
               <AuthModal />
               <GlobalLogoutModal />
               <ThemedTopLoader />
-              {children}
+              <Suspense fallback={null}>{children}</Suspense>
               <Footer />
               <AIChatWidget />
             </AppInitializer>

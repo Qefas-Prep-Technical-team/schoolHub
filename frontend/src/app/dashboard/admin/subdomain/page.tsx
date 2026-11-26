@@ -3,10 +3,12 @@
 import React from "react";
 import {
   useSchoolProfile,
+  useSchoolSettings,
   useSchoolLandingPage,
   useUpdateSchoolLandingPage,
   useSchoolBilling
 } from "@/lib/api/hooks/useSchool";
+import SubdomainLivePreview from "./components/SubdomainLivePreview";
 import { useAuthStore } from "@/app/(auth)/login/services/auth-store";
 import { toast } from "react-toastify";
 import ImageUpload from "@/components/reusable/ImageUpload";
@@ -64,7 +66,7 @@ const TEMPLATE_CONFIGS = [
           {
             id: "b1",
             type: "HERO",
-            content: { title: "Welcome to Excellence", subtitle: "Empowering the next generation with modern education.", bgImage: "/image/backgroundSchool.jpg", overlayOpacity: 50 }
+            content: { title: "Welcome to Excellence", subtitle: "Empowering the next generation with modern education.", bgImage: "", overlayOpacity: 55 }
           },
           {
             id: "b2",
@@ -74,7 +76,7 @@ const TEMPLATE_CONFIGS = [
           {
             id: "b3",
             type: "GALLERY",
-            content: { images: ["/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg"] }
+            content: { images: [] }
           }
         ]
       },
@@ -119,12 +121,12 @@ const TEMPLATE_CONFIGS = [
           {
             id: "c1",
             type: "HERO",
-            content: { title: "Unleash Your Creativity", subtitle: "Where imagination meets education.", bgImage: "/image/backgroundSchool.jpg", overlayOpacity: 60 }
+            content: { title: "Unleash Your Creativity", subtitle: "Where imagination meets education.", bgImage: "", overlayOpacity: 60 }
           },
           {
             id: "c2",
             type: "GALLERY",
-            content: { images: ["/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg", "/image/backgroundSchool.jpg"] }
+            content: { images: [] }
           }
         ]
       },
@@ -150,10 +152,11 @@ export default function SubdomainBuilderPage() {
   const schoolId = user?.schools?.[0]?.schoolId || user?.tenantId || "";
 
   const { data: schoolProfile } = useSchoolProfile(schoolId);
+  const { data: schoolSettings } = useSchoolSettings(schoolId);
   const { data: landingData, isLoading } = useSchoolLandingPage(schoolId);
   const { data: billingData } = useSchoolBilling(schoolId);
   const { mutate: updateLandingPage, isPending: isSaving } = useUpdateSchoolLandingPage();
-  
+
   const currentPlanName = (billingData?.subscription?.plan || schoolProfile?.plan || user?.plan || "FREE").toUpperCase();
   const isFreeOrBasic = currentPlanName.includes("FREE") || currentPlanName.includes("BASIC") || currentPlanName.includes("STARTER") || currentPlanName === "";
   const isTopTierPlan = !isFreeOrBasic;
@@ -172,78 +175,117 @@ export default function SubdomainBuilderPage() {
   const [primaryColor, setPrimaryColor] = React.useState("#3b82f6");
   const [features, setFeatures] = React.useState<any[]>([]);
   const [testimonials, setTestimonials] = React.useState<any[]>([]);
-  
+
   // Contact Info states
   const [contactEmail, setContactEmail] = React.useState("");
   const [contactPhone, setContactPhone] = React.useState("");
   const [contactAddress, setContactAddress] = React.useState("");
-  
-  // Footer state
+
+  // Footer & Legal Links state
   const [footerText, setFooterText] = React.useState("");
+  const [privacyPolicyUrl, setPrivacyPolicyUrl] = React.useState("");
+  const [termsOfServiceUrl, setTermsOfServiceUrl] = React.useState("");
 
   // Template Modal State
   const [selectedTemplate, setSelectedTemplate] = React.useState<any>(null);
 
-  // Synchronize when landing data loads
+  // Synchronize when landing data or school profile loads
   React.useEffect(() => {
+    const profileName = schoolProfile?.name || "";
+    const profileMotto = schoolProfile?.motto || "";
+    const profileDesc = schoolProfile?.description || "";
+    const profileBanner = schoolProfile?.bannerImage || "";
+    const profileThemeColor = schoolSettings?.themeColor || "#2563eb";
+    const profileSocialLinks =
+      schoolProfile?.socialLinks && typeof schoolProfile.socialLinks === "object"
+        ? (schoolProfile.socialLinks as Record<string, string>)
+        : {};
+
+    const isGenericHeroTitle = (v?: string | null) =>
+      !v || v.trim().toLowerCase() === "welcome to our school";
+    const isGenericHeroSubtitle = (v?: string | null) =>
+      !v || v.trim().toLowerCase() === "empowering students to achieve their full potential.";
+    const isGenericAboutTitle = (v?: string | null) =>
+      !v || v.trim().toLowerCase() === "about us";
+    const isGenericAboutText = (v?: string | null) =>
+      !v ||
+      v.trim().toLowerCase() ===
+      "we provide a supportive and challenging learning environment that fosters academic excellence, critical thinking, and character development.";
+    const isGenericColor = (v?: string | null) =>
+      !v || ["#2563eb", "#3b82f6"].includes(v.trim().toLowerCase());
+
     if (landingData && landingData.id) {
-      setHeroTitle(landingData.heroTitle || "");
-      setHeroSubtitle(landingData.heroSubtitle || "Empowering students to achieve their full potential.");
-      setHeroImage(landingData.heroImage || "");
-      setAboutTitle(landingData.aboutTitle || "About Us");
-      setAboutText(landingData.aboutText || "We provide a supportive and challenging learning environment that fosters academic excellence, critical thinking, and character development.");
-      setAboutImage(landingData.aboutImage || "");
-      setPrimaryColor(landingData.primaryColor || "#3b82f6");
-      setFeatures(landingData.features || []);
-      setTestimonials(landingData.testimonials || []);
-      
+      setHeroTitle(
+        isGenericHeroTitle(landingData.heroTitle) ? profileName : landingData.heroTitle || "",
+      );
+      setHeroSubtitle(
+        isGenericHeroSubtitle(landingData.heroSubtitle)
+          ? profileMotto || profileDesc
+          : landingData.heroSubtitle || "",
+      );
+      setHeroImage(landingData.heroImage || profileBanner || "");
+      setAboutTitle(
+        isGenericAboutTitle(landingData.aboutTitle)
+          ? profileName
+            ? `About ${profileName}`
+            : "About Us"
+          : landingData.aboutTitle || "",
+      );
+      setAboutText(
+        isGenericAboutText(landingData.aboutText) ? profileDesc : landingData.aboutText || "",
+      );
+      setAboutImage(landingData.aboutImage || profileBanner || "");
+      setPrimaryColor(
+        isGenericColor(landingData.primaryColor)
+          ? profileThemeColor
+          : landingData.primaryColor || profileThemeColor,
+      );
+      setFeatures(Array.isArray(landingData.features) ? landingData.features : []);
+      setTestimonials(Array.isArray(landingData.testimonials) ? landingData.testimonials : []);
+
       const contactData = landingData.contactInfo || {};
       setContactEmail(contactData.email || schoolProfile?.schoolEmail || "");
       setContactPhone(contactData.phone || schoolProfile?.phone || "");
       setContactAddress(contactData.address || schoolProfile?.address || "");
+      setFooterText(landingData.footerText || contactData.footerText || "");
+      setPrivacyPolicyUrl(
+        landingData.privacyPolicyUrl ||
+        contactData.privacyPolicyUrl ||
+        profileSocialLinks.privacyPolicyUrl ||
+        "",
+      );
+      setTermsOfServiceUrl(
+        landingData.termsOfServiceUrl ||
+        contactData.termsOfServiceUrl ||
+        profileSocialLinks.termsOfServiceUrl ||
+        "",
+      );
     } else if (schoolProfile) {
-      // If no landing page exists yet, populate with default school data
-      setHeroTitle(schoolProfile.name ? `Welcome to ${schoolProfile.name}` : "Welcome to Our School");
-      setHeroSubtitle("Empowering the next generation of leaders through quality education and innovative learning.");
-      setAboutTitle("About Us");
-      setAboutText(schoolProfile.description || "We are dedicated to providing an exceptional educational experience that fosters academic excellence, character development, and a passion for lifelong learning.");
-      setPrimaryColor("#3b82f6");
-      setFeatures([
-        {
-          title: "Expert Faculty",
-          description: "Learn from highly qualified educators dedicated to student success.",
-          icon: "Award"
-        },
-        {
-          title: "Modern Facilities",
-          description: "State-of-the-art classrooms and laboratories for interactive learning.",
-          icon: "Sparkles"
-        },
-        {
-          title: "Holistic Education",
-          description: "Focusing on academic, social, and emotional development.",
-          icon: "Users"
-        }
-      ]);
-      setTestimonials([
-        {
-          name: "Parent Name",
-          role: "Parent",
-          text: "This school has transformed my child's learning experience."
-        }
-      ]);
-      
+      // Populate directly from the configured School Profile (zero boilerplate/fake data)
+      setHeroTitle(profileName);
+      setHeroSubtitle(profileMotto || profileDesc);
+      setHeroImage(profileBanner);
+      setAboutTitle(profileName ? `About ${profileName}` : "About Us");
+      setAboutText(profileDesc);
+      setAboutImage(profileBanner);
+      setPrimaryColor(profileThemeColor);
+      setFeatures([]);
+      setTestimonials([]);
+
       setContactEmail(schoolProfile.schoolEmail || "");
       setContactPhone(schoolProfile.phone || "");
       setContactAddress(schoolProfile.address || "");
+      setFooterText("");
+      setPrivacyPolicyUrl(profileSocialLinks.privacyPolicyUrl || "");
+      setTermsOfServiceUrl(profileSocialLinks.termsOfServiceUrl || "");
     }
-  }, [landingData, schoolProfile]);
+  }, [landingData, schoolProfile, schoolSettings]);
 
   const subdomain = schoolProfile?.subdomain;
   const subdomainUrl = React.useMemo(() => {
     if (!subdomain) return "";
     const baseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL;
-    
+
     if (!baseUrl) {
       return `https://${subdomain}.qefashub.com`;
     }
@@ -281,10 +323,15 @@ export default function SubdomainBuilderPage() {
         email: contactEmail,
         phone: contactPhone,
         address: contactAddress,
+        footerText,
+        privacyPolicyUrl,
+        termsOfServiceUrl,
       },
       // Carry forward existing gallery if any
       gallery: landingData?.gallery || [],
-      footerText: footerText
+      footerText,
+      privacyPolicyUrl,
+      termsOfServiceUrl,
     };
 
     updateLandingPage(
@@ -303,19 +350,22 @@ export default function SubdomainBuilderPage() {
 
   const handleApplyTemplate = () => {
     if (!selectedTemplate || !schoolId) return;
-    
+
     // We update the landing page with the predefined customPages,
     // merging them with existing texts/colors so we don't wipe out basic data unless intended.
     const payload = {
-      heroTitle, heroSubtitle, aboutTitle, aboutText, primaryColor, features, testimonials,
+      heroTitle, heroSubtitle, heroImage, aboutTitle, aboutText, aboutImage, primaryColor, features, testimonials,
       contactInfo: {
         email: contactEmail,
         phone: contactPhone,
-        address: contactAddress
+        address: contactAddress,
+        footerText,
+        privacyPolicyUrl,
+        termsOfServiceUrl,
       },
-      footerConfig: {
-        copyrightText: footerText
-      },
+      footerText,
+      privacyPolicyUrl,
+      termsOfServiceUrl,
       gallery: landingData?.gallery || [],
       customPages: selectedTemplate.customPages,
       isDraft: false,
@@ -420,7 +470,7 @@ export default function SubdomainBuilderPage() {
               <Skeleton className="h-32 w-full rounded-xl" />
             </div>
           </div>
-          
+
           {/* Skeleton Right Hand: Preview Area */}
           <div className="flex-1 bg-slate-100/50 dark:bg-slate-900/20 p-4 lg:p-8 flex flex-col items-center overflow-y-auto">
             <Skeleton className="w-full max-w-[400px] md:max-w-[800px] h-[800px] rounded-b-2xl rounded-t-2xl border border-slate-200 dark:border-slate-900" />
@@ -458,11 +508,10 @@ export default function SubdomainBuilderPage() {
               <span className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-black uppercase tracking-wider">
                 Live
               </span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider border flex items-center gap-1 ${
-                isTopTierPlan
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider border flex items-center gap-1 ${isTopTierPlan
                   ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-              }`}>
+                }`}>
                 {isTopTierPlan && <Crown className="w-3 h-3" />}
                 {currentPlanName.endsWith("PLAN") ? currentPlanName : `${currentPlanName} PLAN`}
               </span>
@@ -548,11 +597,10 @@ export default function SubdomainBuilderPage() {
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id as any)}
-                className={`px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider border-b-2 transition-all duration-200 shrink-0 whitespace-nowrap ${
-                  activeTab === t.id
+                className={`px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider border-b-2 transition-all duration-200 shrink-0 whitespace-nowrap ${activeTab === t.id
                     ? "border-blue-500 text-blue-600 dark:text-blue-500 bg-blue-500/5"
                     : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
+                  }`}
               >
                 {t.label}
               </button>
@@ -607,7 +655,7 @@ export default function SubdomainBuilderPage() {
                   {/* Pro Templates */}
                   <div className="grid grid-cols-2 gap-3">
                     {TEMPLATE_CONFIGS.map((template) => (
-                      <div 
+                      <div
                         key={template.id}
                         onClick={() => setSelectedTemplate(template)}
                         className="relative p-1 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:shadow-lg transition-all cursor-pointer group bg-white dark:bg-slate-900"
@@ -705,7 +753,7 @@ export default function SubdomainBuilderPage() {
                     type="text"
                     value={heroTitle}
                     onChange={(e) => setHeroTitle(e.target.value)}
-                    placeholder={`Welcome to ${schoolProfile?.schoolName || "Our School"}`}
+                    placeholder={schoolProfile?.name || "Your School Name"}
                     className="w-full border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-all duration-200"
                   />
                 </div>
@@ -724,9 +772,9 @@ export default function SubdomainBuilderPage() {
                 <div className="p-4 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-900 rounded-2xl flex items-start gap-3">
                   <Globe className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-1">Dynamic Hero Background</h4>
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-1">Synced with School Profile Banner</h4>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Upload a custom image below to serve as your hero background. If no image is uploaded, your landing page will automatically cycle between random dynamic campus images to maximize visual aesthetic!
+                      Upload a custom hero image below, or leave blank to automatically display your School Profile Campus Banner (or a clean branded gradient matching your school&apos;s theme color).
                     </p>
                   </div>
                 </div>
@@ -831,7 +879,7 @@ export default function SubdomainBuilderPage() {
 
                 {features.length === 0 ? (
                   <div className="text-center py-8 border border-dashed border-slate-300 dark:border-slate-800 rounded-2xl">
-                    <p className="text-xs text-slate-500 font-medium">No custom highlights. Default values will be displayed.</p>
+                    <p className="text-xs text-slate-500 font-medium">No highlights added yet. Click &ldquo;Add&rdquo; above to showcase your school&apos;s key strengths.</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -844,7 +892,7 @@ export default function SubdomainBuilderPage() {
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                        
+
                         <div className="space-y-1.5">
                           <label className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Highlight {idx + 1} Title</label>
                           <input
@@ -921,7 +969,7 @@ export default function SubdomainBuilderPage() {
 
                 {testimonials.length === 0 ? (
                   <div className="text-center py-8 border border-dashed border-slate-300 dark:border-slate-800 rounded-2xl">
-                    <p className="text-xs text-slate-500 font-medium">No testimonials. Default reviews will be shown.</p>
+                    <p className="text-xs text-slate-500 font-medium">No reviews added yet. The testimonials section stays hidden until you add real parent or student reviews.</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -934,7 +982,7 @@ export default function SubdomainBuilderPage() {
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                        
+
                         <div className="space-y-1.5">
                           <label className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Reviewer Name</label>
                           <input
@@ -1106,280 +1154,73 @@ export default function SubdomainBuilderPage() {
                 <div className="space-y-3 pt-6 border-t border-slate-200 dark:border-slate-900">
                   <div className="flex items-center gap-2 pb-2">
                     <LayoutDashboard className="w-4 h-4 text-blue-500 dark:text-blue-400" />
-                    <h3 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white uppercase">Global Footer</h3>
+                    <h3 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white uppercase">Global Footer & Legal Links</h3>
                   </div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Footer Copyright Text</label>
-                  <input
-                    type="text"
-                    value={footerText}
-                    onChange={(e) => setFooterText(e.target.value)}
-                    placeholder="© 2026 Your School Name. All rights reserved."
-                    className="w-full border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-all duration-200"
-                  />
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Footer Copyright Text</label>
+                    <input
+                      type="text"
+                      value={footerText}
+                      onChange={(e) => setFooterText(e.target.value)}
+                      placeholder="© 2026 Your School Name. All rights reserved."
+                      className="w-full border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-all duration-200"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Privacy Policy URL <span className="font-normal normal-case text-slate-400">(optional)</span>
+                    </label>
+                    <input
+                      type="url"
+                      value={privacyPolicyUrl}
+                      onChange={(e) => setPrivacyPolicyUrl(e.target.value)}
+                      placeholder="https://yourschool.com/privacy (defaults to Qefas Hub Privacy Policy)"
+                      className="w-full border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-all duration-200"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Terms of Service URL <span className="font-normal normal-case text-slate-400">(optional)</span>
+                    </label>
+                    <input
+                      type="url"
+                      value={termsOfServiceUrl}
+                      onChange={(e) => setTermsOfServiceUrl(e.target.value)}
+                      placeholder="https://yourschool.com/terms (defaults to Qefas Hub Terms of Service)"
+                      className="w-full border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 transition-all duration-200"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Leave blank to automatically link to Qefas Hub&apos;s standard Privacy Policy and Terms of Service in your school&apos;s public footer and inquiry form.
+                  </p>
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Hand: Interactive Visual Live Preview Frame */}
-        <div className="flex-1 bg-slate-100/50 dark:bg-slate-900/20 p-2 sm:p-6 flex flex-col items-center lg:overflow-y-auto">
-          {/* Frame Header */}
-          <div className="w-full sm:w-[95%] max-w-none bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-900 rounded-t-2xl py-3 px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-xl">
-            <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-blue-500" />
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">LIVE PREVIEW SCREEN</span>
-            </div>
-            
-            <div className="flex items-center gap-3">
-              {/* Theme Selector */}
-              <button
-                onClick={() => setPreviewDarkMode(!previewDarkMode)}
-                className={`p-1.5 border rounded-lg text-xs font-bold transition-all duration-200 ${
-                  previewDarkMode
-                    ? "bg-slate-900 border-slate-800 text-yellow-500 hover:text-yellow-400"
-                    : "bg-white border-slate-200 text-amber-500 hover:text-amber-600 shadow-sm"
-                }`}
-                title="Toggle preview theme"
-              >
-                {previewDarkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Actual Visual Frame Content mimicking public page layout */}
-          <div
-            className={`w-full sm:w-[95%] max-w-none border-x border-b border-slate-900 shadow-2xl transition-colors duration-300 min-h-[500px] flex flex-col relative rounded-b-2xl overflow-hidden ${
-              previewDarkMode ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900"
-            }`}
-          >
-            {/* Header Mimic */}
-            <div className={`h-14 border-b px-4 flex items-center justify-between shrink-0 transition-colors ${
-              previewDarkMode ? "bg-slate-950/80 border-slate-900" : "bg-white/80 border-slate-200"
-            }`}>
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-white text-[10px]">
-                  {schoolProfile?.schoolName?.substring(0, 2).toUpperCase() || "QH"}
-                </div>
-                <span className="text-xs font-bold">{schoolProfile?.schoolName || "Your School"}</span>
-              </div>
-              <div className="flex gap-3 text-[10px] font-medium text-slate-400">
-                <span>Home</span>
-                <span>About</span>
-                <span>Features</span>
-              </div>
-            </div>
-
-            {/* Hero Mimic */}
-            <div className="relative py-16 px-6 text-center flex flex-col items-center justify-center min-h-[300px] group overflow-hidden">
-              <div className="absolute inset-0 z-0">
-                <img
-                  src={heroImage || "/image/backgroundSchool.jpg"}
-                  alt="Hero Background"
-                  className="w-full h-full object-cover"
-                />
-                <div className={`absolute inset-0 ${
-                  previewDarkMode 
-                    ? "bg-gradient-to-b from-slate-950/65 via-slate-950/50 to-slate-950/75" 
-                    : "bg-gradient-to-b from-slate-900/55 via-slate-800/40 to-slate-900/65"
-                }`}></div>
-              </div>
-
-              <div className="relative z-10 space-y-4 max-w-xl">
-                <div
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 border rounded-full text-[9px] font-bold ${
-                    previewDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"
-                  }`}
-                  style={{ color: primaryColor, borderColor: `${primaryColor}20` }}
-                >
-                  <Sparkles className="w-3 h-3" /> Empowering Modern Education
-                </div>
-
-                <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-                  {heroTitle || `Welcome to ${schoolProfile?.schoolName || "Our School"}`}
-                </h1>
-
-                <p className="text-xs leading-relaxed opacity-80 max-w-md mx-auto">
-                  {heroSubtitle || "Nurturing Minds, Shaping the Future of Education."}
-                </p>
-
-                <div className="flex items-center justify-center gap-3">
-                  <button
-                    className="px-4 py-2 text-[10px] font-bold text-white rounded-lg shadow-sm"
-                    style={{ backgroundColor: primaryColor }}
-                  >
-                    Access Portal
-                  </button>
-                  <button
-                    className={`px-4 py-2 text-[10px] font-bold border rounded-lg ${
-                      previewDarkMode ? "border-slate-800 text-slate-300" : "border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    Discover More
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* About Mimic */}
-            <div className={`py-12 px-6 border-t transition-colors ${
-              previewDarkMode ? "border-slate-900" : "border-slate-200"
-            }`}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center max-w-3xl mx-auto">
-                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-800/80 bg-slate-900">
-                  <img
-                    src={aboutImage || "/image/backgroundSchool2.jpg"}
-                    alt="Campus building"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent p-4 flex flex-col justify-end">
-                    <p className="text-[10px] italic text-slate-100 font-bold mb-1">
-                      "Education is the passport to the future..."
-                    </p>
-                    <span className="text-[8px] font-bold text-slate-400">Malcolm X</span>
-                  </div>
-                </div>
-
-                <div className="space-y-4 text-left">
-                  <span className="text-[9px] uppercase font-bold tracking-widest text-slate-500">About Our School</span>
-                  <h2 className="text-lg font-bold tracking-tight">
-                    {aboutTitle || "Our Vision & Mission"}
-                  </h2>
-                  <p className="text-xs leading-relaxed opacity-80">
-                    {aboutText ||
-                      "We are dedicated to fostering academic excellence, integrity, and personal growth in every student. We offer a modern learning environment designed to empower future leaders."}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Highlights Mimic */}
-            <div className={`py-12 px-6 border-t transition-colors ${
-              previewDarkMode ? "bg-slate-900/20 border-slate-900" : "bg-slate-100/50 border-slate-200"
-            }`}>
-              <h3 className="text-center text-xs font-bold uppercase tracking-widest text-slate-500 mb-6">
-                Why Choose {schoolProfile?.schoolName || "Our School"}
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-3xl mx-auto">
-                {(features.length > 0 ? features : [
-                  { title: "Expert Faculty", description: "Learn from highly qualified educators.", icon: "Users" },
-                  { title: "Modern Curriculum", description: "Innovative curriculum tailored to meet global standards.", icon: "BookOpen" },
-                  { title: "Holistic Development", description: "Strong focus on sports, arts, and character.", icon: "Award" }
-                ]).map((f, i) => (
-                  <div
-                    key={i}
-                    className={`p-5 border rounded-2xl text-left transition-all ${
-                      previewDarkMode ? "bg-slate-950 border-slate-900" : "bg-white border-slate-200 shadow-sm"
-                    }`}
-                  >
-                    <div
-                      className="w-8 h-8 rounded-lg flex items-center justify-center mb-4 border"
-                      style={{ backgroundColor: `${primaryColor}10`, borderColor: `${primaryColor}20`, color: primaryColor }}
-                    >
-                      {f.icon === "BookOpen" ? (
-                        <BookOpen className="w-4 h-4" />
-                      ) : f.icon === "Users" ? (
-                        <Users className="w-4 h-4" />
-                      ) : (
-                        <Award className="w-4 h-4" />
-                      )}
-                    </div>
-                    <h4 className="text-xs font-bold mb-1.5">{f.title}</h4>
-                    <p className="text-[10px] leading-relaxed opacity-70">{f.description}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Testimonials Mimic */}
-            <div className={`py-12 px-6 border-t transition-colors ${
-              previewDarkMode ? "bg-slate-950 border-slate-900" : "bg-white border-slate-200"
-            }`}>
-              <h3 className="text-center text-xs font-bold uppercase tracking-widest text-slate-500 mb-6">
-                What People Say
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
-                {(testimonials.length > 0 ? testimonials : [
-                  { name: "Sarah Jenkins", role: "Parent", text: "This school has transformed my child's learning experience." },
-                  { name: "Michael Chang", role: "Alumni", text: "The foundation I received here prepared me for university and beyond." }
-                ]).map((t, i) => (
-                  <div key={i} className={`p-4 rounded-xl border ${
-                    previewDarkMode ? "bg-slate-900/50 border-slate-800" : "bg-slate-50 border-slate-200"
-                  }`}>
-                    <p className="text-[10px] italic opacity-80 mb-3">"{t.text}"</p>
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-300 dark:bg-slate-700 flex items-center justify-center text-[8px] font-bold">
-                        {t.name.substring(0, 1)}
-                      </div>
-                      <div>
-                        <p className="text-[9px] font-bold">{t.name}</p>
-                        <p className="text-[8px] opacity-60 uppercase">{t.role}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Contact Mimic */}
-            <div className={`py-12 px-6 border-t transition-colors ${
-              previewDarkMode ? "bg-slate-900/20 border-slate-900" : "bg-slate-100/50 border-slate-200"
-            }`}>
-              <div className="max-w-3xl mx-auto flex flex-col md:flex-row gap-8">
-                <div className="flex-1">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2" style={{ color: primaryColor }}>Contact Us</h3>
-                  <h2 className="text-lg font-bold tracking-tight mb-4">Get in Touch</h2>
-                  
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded flex items-center justify-center border" style={{ backgroundColor: `${primaryColor}1A`, color: primaryColor, borderColor: `${primaryColor}33` }}>
-                        <MapPin className="w-3 h-3" />
-                      </div>
-                      <div>
-                        <p className="text-[9px] font-bold">Location</p>
-                        <p className="text-[8px] opacity-70">{contactAddress || schoolProfile?.address || "Greenwood Campus, Main Boulevard"}</p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded flex items-center justify-center border" style={{ backgroundColor: `${primaryColor}1A`, color: primaryColor, borderColor: `${primaryColor}33` }}>
-                        <Phone className="w-3 h-3" />
-                      </div>
-                      <div>
-                        <p className="text-[9px] font-bold">Phone</p>
-                        <p className="text-[8px] opacity-70">{contactPhone || schoolProfile?.phone || "+234 801 234 5678"}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded flex items-center justify-center border" style={{ backgroundColor: `${primaryColor}1A`, color: primaryColor, borderColor: `${primaryColor}33` }}>
-                        <Mail className="w-3 h-3" />
-                      </div>
-                      <div>
-                        <p className="text-[9px] font-bold">Email</p>
-                        <p className="text-[8px] opacity-70">{contactEmail || schoolProfile?.schoolEmail || "admissions@school.edu"}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`flex-1 p-5 rounded-xl border ${
-                  previewDarkMode ? "bg-slate-950 border-slate-800" : "bg-white border-slate-200 shadow-sm"
-                }`}>
-                  <h4 className="text-[10px] font-bold mb-3">Send an Inquiry</h4>
-                  <div className="space-y-2">
-                    <div className="h-6 w-full rounded bg-slate-200 dark:bg-slate-800 opacity-50"></div>
-                    <div className="h-6 w-full rounded bg-slate-200 dark:bg-slate-800 opacity-50"></div>
-                    <div className="h-12 w-full rounded bg-slate-200 dark:bg-slate-800 opacity-50"></div>
-                    <div className="h-6 w-full rounded text-center flex items-center justify-center text-[8px] font-bold text-white shadow-sm" style={{ backgroundColor: primaryColor }}>Submit</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
+        {/* Right Hand: Interactive Visual Live Preview Frame (1-to-1 synced with public tenant site) */}
+        <SubdomainLivePreview
+          previewDarkMode={previewDarkMode}
+          onToggleDarkMode={() => setPreviewDarkMode((prev) => !prev)}
+          schoolProfile={schoolProfile}
+          themeColor={schoolSettings?.themeColor}
+          heroTitle={heroTitle}
+          heroSubtitle={heroSubtitle}
+          heroImage={heroImage}
+          aboutTitle={aboutTitle}
+          aboutText={aboutText}
+          aboutImage={aboutImage}
+          primaryColor={primaryColor}
+          features={features}
+          testimonials={testimonials}
+          contactEmail={contactEmail}
+          contactPhone={contactPhone}
+          contactAddress={contactAddress}
+          footerText={footerText}
+          privacyPolicyUrl={privacyPolicyUrl}
+          termsOfServiceUrl={termsOfServiceUrl}
+        />
       </div>
 
       {/* Template Preview Modal */}
@@ -1391,14 +1232,14 @@ export default function SubdomainBuilderPage() {
                 <LayoutTemplate className="w-5 h-5 text-blue-500" />
                 Template Preview
               </h3>
-              <button 
+              <button
                 onClick={() => setSelectedTemplate(null)}
                 className="p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            
+
             <div className="p-6 overflow-y-auto max-h-[70vh]">
               <div className="flex items-start gap-4 mb-6">
                 <div className="w-32 h-24 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
@@ -1421,7 +1262,7 @@ export default function SubdomainBuilderPage() {
                   </div>
                 </div>
               </div>
-              
+
               <div className="space-y-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Included Pages & Blocks</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1441,30 +1282,29 @@ export default function SubdomainBuilderPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex justify-end gap-3">
-              <button 
+              <button
                 onClick={() => setSelectedTemplate(null)}
                 className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
-              <button 
+              <button
                 onClick={() => {
                   if (selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())) {
                     toast.error("This is a Pro Builder template. Please upgrade to a top-tier subscription to use it.");
                     return;
                   }
-                  if(window.confirm("Applying this template will replace any Pro Builder pages you currently have. Do you want to continue?")) {
+                  if (window.confirm("Applying this template will replace any Pro Builder pages you currently have. Do you want to continue?")) {
                     handleApplyTemplate();
                   }
                 }}
                 disabled={isSaving}
-                className={`px-5 py-2 rounded-xl text-sm font-semibold shadow-md transition-colors flex items-center gap-2 ${
-                  selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())
+                className={`px-5 py-2 rounded-xl text-sm font-semibold shadow-md transition-colors flex items-center gap-2 ${selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())
                     ? "bg-amber-500 hover:bg-amber-600 text-white"
                     : "bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
-                }`}
+                  }`}
               >
                 {isSaving ? (
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -1473,10 +1313,10 @@ export default function SubdomainBuilderPage() {
                 ) : (
                   <CheckCircle className="w-4 h-4" />
                 )}
-                {isSaving 
-                  ? "Applying..." 
+                {isSaving
+                  ? "Applying..."
                   : selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())
-                    ? "Upgrade to Unlock" 
+                    ? "Upgrade to Unlock"
                     : "Apply Template & Edit"}
               </button>
             </div>

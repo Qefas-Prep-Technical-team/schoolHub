@@ -34,10 +34,21 @@ export class PricingService {
                 const settingKey = `sub_enforced_${cat.toLowerCase()}`;
                 const isEnforced = settingsMap[settingKey] !== "false"; // Default to true
 
+                const sortedPlans = dbPlans
+                    .filter(p => p.category === cat)
+                    .sort((a, b) => {
+                        const aIsFree = a.type.toLowerCase() === "free" || (a.monthlyPrice === 0 && a.yearlyPrice === 0);
+                        const bIsFree = b.type.toLowerCase() === "free" || (b.monthlyPrice === 0 && b.yearlyPrice === 0);
+                        if (aIsFree !== bIsFree) return aIsFree ? -1 : 1;
+                        if (a.monthlyPrice !== b.monthlyPrice) return a.monthlyPrice - b.monthlyPrice;
+                        if (a.yearlyPrice !== b.yearlyPrice) return a.yearlyPrice - b.yearlyPrice;
+                        return a.sortOrder - b.sortOrder;
+                    });
+
                 return {
                     category: cat,
                     isSubscriptionEnforced: isEnforced,
-                    tabs: dbPlans.filter(p => p.category === cat).map(p => ({
+                    tabs: sortedPlans.map(p => ({
                         id: p.id,
                         type: p.type,
                         name: p.name,
@@ -199,7 +210,8 @@ export class PricingService {
 
         const creations = [];
         for (const catGroup of plansToSeed) {
-            for (const tab of catGroup.tabs) {
+            for (let tabIndex = 0; tabIndex < catGroup.tabs.length; tabIndex++) {
+                const tab = catGroup.tabs[tabIndex];
                 creations.push(
                     prisma.subscriptionPlan.upsert({
                         where: { category_type: { category: catGroup.category, type: tab.type } },
@@ -208,6 +220,7 @@ export class PricingService {
                             category: catGroup.category,
                             monthlyPrice: tab.pricing.monthly,
                             yearlyPrice: tab.pricing.yearly,
+                            sortOrder: tabIndex,
                             description: tab.description,
                             features: tab.features,
                             hasTrial: tab.hasTrial,
@@ -229,6 +242,7 @@ export class PricingService {
                             category: catGroup.category,
                             monthlyPrice: tab.pricing.monthly,
                             yearlyPrice: tab.pricing.yearly,
+                            sortOrder: tabIndex,
                             description: tab.description,
                             features: tab.features,
                             hasTrial: tab.hasTrial,

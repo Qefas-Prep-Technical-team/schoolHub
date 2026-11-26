@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { z } from "zod";
 import { handleError } from "../../../utils/error-handler";
 import { validateAdminSchoolAccess } from "../services/school-access.service";
 import {
@@ -8,6 +9,14 @@ import {
   submitInquiryService,
   getInquiriesService,
 } from "../services/school-billing-landing.service";
+
+const submitInquirySchema = z.object({
+  name: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
+  email: z.string().trim().email("Please enter a valid email address").max(200),
+  phone: z.string().trim().max(40).optional().or(z.literal("")),
+  subject: z.string().trim().max(160).optional().or(z.literal("")),
+  message: z.string().trim().min(5, "Message must be at least 5 characters").max(4000),
+});
 
 export const getSchoolLandingPage = async (req: Request, res: Response) => {
   try {
@@ -84,33 +93,41 @@ export const updateSchoolLandingPage = async (req: Request, res: Response) => {
 export const submitInquiry = async (req: Request, res: Response) => {
   try {
     const { subdomain } = req.params;
-    const { name, email, phone, subject, message } = req.body;
-
-    if (!subdomain || !name || !email || !message) {
+    if (!subdomain || typeof subdomain !== "string") {
       return res
         .status(400)
-        .json({ success: false, message: "Missing required fields" });
+        .json({ success: false, message: "School subdomain is required" });
     }
 
-    const inquiry = await submitInquiryService({
-      subdomain: subdomain as string,
-      name,
-      email,
-      phone,
-      subject,
-      message,
+    const parsed = submitInquirySchema.safeParse(req.body);
+    if (!parsed.success) {
+      const firstError = parsed.error.issues[0]?.message || "Invalid inquiry details";
+      return res.status(400).json({ success: false, message: firstError });
+    }
+
+    const result = await submitInquiryService({
+      subdomain,
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: parsed.data.phone || undefined,
+      subject: parsed.data.subject || undefined,
+      message: parsed.data.message,
     });
 
-    if (!inquiry) {
+    if (!result) {
       return res
         .status(404)
         .json({ success: false, message: "School not found" });
     }
 
-    return res.status(201).json({
+    return res.status(result.duplicate ? 200 : 201).json({
       success: true,
-      message: "Inquiry submitted successfully",
-      data: inquiry,
+      message: result.emailSent
+        ? "Inquiry sent to the school successfully."
+        : "Inquiry saved to the school portal.",
+      data: result.inquiry,
+      emailSent: result.emailSent,
+      duplicate: result.duplicate,
     });
   } catch (error: unknown) {
     return handleError(res, error, "school.submitInquiry");

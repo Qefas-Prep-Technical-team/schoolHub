@@ -70,13 +70,16 @@ export const usePlatformSettings = () => {
     })
 }
 
-export const usePublicPlatformSettings = () => {
+export const usePublicPlatformSettings = (
+    initialData?: Record<string, unknown> | null
+) => {
     return useQuery({
         queryKey: ["public-platform-settings"],
         queryFn: async () => {
             const { data } = await platformClient.get<{ data: Record<string, unknown> }>("/platform/settings/public");
             return data?.data ?? data ?? null;
         },
+        initialData: initialData ?? undefined,
         staleTime: 1000 * 60 * 10,
         retry: 1,
     })

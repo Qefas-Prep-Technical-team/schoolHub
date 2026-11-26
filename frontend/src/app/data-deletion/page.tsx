@@ -70,7 +70,7 @@ function HeaderTooltip({
 function DataDeletionContent() {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code") || searchParams.get("confirmation_code") || "";
-  
+
   const { user, isAuthenticated, clearAuth } = useAuthStore();
   const [activeTab, setActiveTab] = useState<"request" | "deactivate" | "retention">("request");
 
@@ -208,7 +208,7 @@ function DataDeletionContent() {
 
       {/* Main Container - Reduced left/right margins on web (max-w-5xl, px-2 to px-6) and mobile (px-2) */}
       <main className="max-w-5xl mx-auto px-2 sm:px-4 lg:px-6 py-6 sm:py-10 relative z-10 space-y-6 sm:space-y-8">
-        
+
         {/* Hero Section */}
         <div className="text-center space-y-3 max-w-3xl mx-auto px-1 sm:px-2">
           <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
@@ -299,11 +299,10 @@ function DataDeletionContent() {
             <button
               type="button"
               onClick={() => setActiveTab("request")}
-              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${
-                activeTab === "request"
-                  ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-md"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
+              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${activeTab === "request"
+                ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-md"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
             >
               <Mail className="w-4 h-4" />
               Public Deletion Request
@@ -311,11 +310,10 @@ function DataDeletionContent() {
             <button
               type="button"
               onClick={() => setActiveTab("deactivate")}
-              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${
-                activeTab === "deactivate"
-                  ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-md"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
+              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${activeTab === "deactivate"
+                ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-md"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
             >
               <UserX className="w-4 h-4" />
               Self-Service Deactivation
@@ -323,11 +321,10 @@ function DataDeletionContent() {
             <button
               type="button"
               onClick={() => setActiveTab("retention")}
-              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${
-                activeTab === "retention"
-                  ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-md"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
+              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${activeTab === "retention"
+                ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-md"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
             >
               <Clock className="w-4 h-4" />
               Retention Policy
@@ -388,7 +385,7 @@ function DataDeletionContent() {
                       required
                       value={requestEmail}
                       onChange={(e) => setRequestEmail(e.target.value)}
-                      placeholder="e.g. user@schoolhub.io"
+                      placeholder="e.g. admin@qefashub.com"
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
@@ -743,8 +740,8 @@ function DataDeletionContent() {
               <Info className="w-5 h-5 text-indigo-500 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 If you have questions regarding school-specific retention schedules or need assistance with data export under GDPR Article 20, contact our compliance officer at{" "}
-                <a href="mailto:privacy@schoolhub.io" className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">
-                  privacy@schoolhub.io
+                <a href="mailto:admin@qefashub.com" className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">
+                  admin@qefashub.com
                 </a>
                 .
               </p>

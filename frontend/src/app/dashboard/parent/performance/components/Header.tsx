@@ -14,7 +14,8 @@ import NotificationCenter from "@/components/notifications/NotificationCenter";
 
 export default function Header() {
     const [searchQuery, setSearchQuery] = useState('');
-    const { theme, setTheme } = useTheme();
+    const { theme, resolvedTheme, setTheme } = useTheme();
+    const isDark = (resolvedTheme || theme) === 'dark';
 
     return (
         <header className="sticky top-0 z-50 w-full bg-surface-light dark:bg-surface-dark border-b border-gray-200 dark:border-gray-800 px-4 md:px-10 py-3">
@@ -45,11 +46,11 @@ export default function Header() {
 
                     {/* Theme Toggle */}
                     <button
-                        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                        onClick={() => setTheme(isDark ? 'light' : 'dark')}
                         className="p-2 text-text-secondary hover:text-primary dark:text-text-secondary-dark dark:hover:text-white transition-colors"
                         aria-label="Toggle theme"
                     >
-                        {theme === 'dark' ? (
+                        {isDark ? (
                             <Sun className="h-5 w-5" />
                         ) : (
                             <Moon className="h-5 w-5" />

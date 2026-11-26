@@ -213,7 +213,6 @@ export default function AdminDashboard() {
           <div className="lg:col-span-2">
             <AdminHeroBanner
               schoolName={schoolName}
-              adminName={userName}
               currentTerm={currentTerm}
               currentSession={currentSession}
               analysis={analysis}

@@ -1,9 +1,10 @@
 "use client"
-import React, { FC } from 'react';
+import React, { FC, useEffect, useRef } from 'react';
 import NextImage from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle, PlayCircle, Star, BarChart2, Bell, CalendarCheck, ClipboardList, MessageSquare } from 'lucide-react';
+import { CheckCircle, PlayCircle, Star } from 'lucide-react';
+import HeroAdminDashboardMockup from './HeroAdminDashboardMockup';
 
 // ─── dashdesign01 "Lumina Finance" Design System Applied ───────────────────
 // Background : #EEF2FF → #F8FAFC  (soft lavender-white gradient)
@@ -13,90 +14,51 @@ import { CheckCircle, PlayCircle, Star, BarChart2, Bell, CalendarCheck, Clipboar
 // Cards      : #ffffff  shadow: 0 4px 20px rgba(10,10,26,0.06)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const DashboardMockup: FC = () => (
-  <div className="relative w-full max-w-lg mx-auto scale-[0.85] sm:scale-100 md:scale-[1.3] origin-center my-8 lg:my-0">
-    {/* Floating glow behind tablet */}
-    <div className="absolute inset-0 bg-blue-200/40 rounded-[2.5rem] blur-3xl -z-10 scale-95" />
-
-    {/* Tablet frame */}
-    <div className="relative bg-[#1a1a2b] rounded-[2rem] p-2 shadow-2xl shadow-slate-900/20">
-      <div className="bg-[#F8FAFC] rounded-[1.5rem] overflow-hidden">
-        {/* Dashboard header */}
-        <div className="bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between">
-          <span className="text-[#1a1a2b] font-bold text-sm">Dashboard</span>
-          <div className="flex items-center gap-3">
-            <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center">
-              <Bell className="w-3 h-3 text-slate-400" />
-            </div>
-            <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-white text-[9px] font-bold">A</div>
-          </div>
-        </div>
-
-        {/* Stat cards row */}
-        <div className="grid grid-cols-4 gap-2 p-4">
-          {[
-            { label: 'Students', value: '1,240', color: 'bg-blue-50 text-blue-600' },
-            { label: 'Teachers', value: '89', color: 'bg-amber-50 text-amber-600' },
-            { label: 'Classes', value: '42', color: 'bg-emerald-50 text-emerald-600' },
-            { label: 'Exams', value: '7', color: 'bg-purple-50 text-purple-600' },
-          ].map((s) => (
-            <div key={s.label} className="bg-white rounded-xl p-3 shadow-sm border border-slate-100">
-              <p className="text-[9px] text-slate-400 font-medium mb-1">{s.label}</p>
-              <p className={`text-sm font-black ${s.color.split(' ')[1]}`}>{s.value}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Bar chart area */}
-        <div className="px-4 pb-3">
-          <div className="bg-white rounded-xl p-3 shadow-sm border border-slate-100">
-            <p className="text-[9px] font-bold text-slate-400 mb-3">Weekly Attendance</p>
-            <div className="flex items-end gap-1.5 h-14">
-              {[65, 80, 55, 90, 75, 85, 70].map((h, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <div
-                    className="w-full rounded-sm bg-blue-500"
-                    style={{ height: `${h}%` }}
-                  />
-                  <span className="text-[7px] text-slate-400">{['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Recent activity */}
-        <div className="px-4 pb-4">
-          <div className="bg-white rounded-xl p-3 shadow-sm border border-slate-100">
-            <p className="text-[9px] font-bold text-slate-400 mb-2">Recent Activity</p>
-            <div className="space-y-2">
-              {[
-                { icon: ClipboardList, text: 'Grade submitted for JSS2 Maths', color: 'text-blue-500' },
-                { icon: CheckCircle, text: 'New student enrolled', color: 'text-emerald-500' },
-                { icon: CalendarCheck, text: 'Exam scheduled: SS3 Physics', color: 'text-amber-500' },
-              ].map((item, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <item.icon className={`w-3 h-3 shrink-0 ${item.color}`} />
-                  <p className="text-[9px] text-slate-600 truncate">{item.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-
 const IntroSection: FC = () => {
+  const heroVideoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = true;
+
+    const tryPlay = () => {
+      video.play().catch(() => {
+        // Ignore browser autoplay policy rejections until user interaction
+      });
+    };
+
+    tryPlay();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && video.paused) {
+        tryPlay();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
   return (
     <section className="relative w-full min-h-[100dvh] flex items-center overflow-hidden bg-black">
       {/* Video Background */}
       <video
+        ref={heroVideoRef}
         autoPlay
         loop
         muted
         playsInline
+        preload="auto"
+        onEnded={(e) => {
+          e.currentTarget.currentTime = 0;
+          e.currentTarget.play().catch(() => { });
+        }}
         className="absolute inset-0 w-full h-full object-cover z-0"
       >
         <source src="/videos/hero%20video.mp4" type="video/mp4" />
@@ -211,7 +173,7 @@ const IntroSection: FC = () => {
             transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
             className="order-1 lg:order-2"
           >
-            <DashboardMockup />
+            <HeroAdminDashboardMockup />
           </motion.div>
         </div>
       </div>

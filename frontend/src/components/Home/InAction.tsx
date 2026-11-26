@@ -30,7 +30,7 @@ const InAction: FC = () => {
         ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
         : null;
     const embedUrl = videoId
-        ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`
+        ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}&rel=0&modestbranding=1&playsinline=1`
         : null;
 
     const handlePlay = () => {

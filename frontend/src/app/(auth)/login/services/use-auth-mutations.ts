@@ -28,6 +28,8 @@ function clearStaleAuthStorage() {
         key.startsWith("qefas_paper_draft_") ||
         key === "qefas_device_location" ||
         key === "qefas_location_granted" ||
+        key === "qefas-theme" ||
+        key === "qefas-sidebar-collapsed" ||
         key === "theme";
       if (!shouldPreserve) {
         keysToRemove.push(key);
@@ -149,13 +151,13 @@ export const useLoginMutation = () => {
           errorMessage.toLowerCase().includes("verification"))
       ) {
         info("Redirection to verification page for account verification.");
-        
+
         const preAuthToken = error.response?.data?.preAuthToken;
         const isDeviceCheck = Boolean(preAuthToken);
         if (preAuthToken) {
-           sessionStorage.setItem("preAuthToken", preAuthToken);
+          sessionStorage.setItem("preAuthToken", preAuthToken);
         }
-        
+
         const reasonQuery = isDeviceCheck ? "&reason=device" : "&reason=email";
         router.push(
           `/verification?email=${encodeURIComponent(variables.email)}&userType=${variables.userType}&requestCode=true${reasonQuery}`,
@@ -279,7 +281,7 @@ export const useLogin2FAMutation = () => {
         const redirectUrl =
           typeof window !== "undefined"
             ? new URLSearchParams(window.location.search).get("redirect") ||
-              sessionStorage.getItem("pendingJoinRedirect")
+            sessionStorage.getItem("pendingJoinRedirect")
             : null;
 
         if (redirectUrl) {

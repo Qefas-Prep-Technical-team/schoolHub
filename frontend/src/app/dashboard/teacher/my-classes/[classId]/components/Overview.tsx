@@ -107,9 +107,14 @@ const Overview: React.FC<OverviewProps> = ({ behaviourAlerts, classData, upcomin
           />
           <StatsCard 
             title="Attendance Summary" 
-            value={teacherClassDetail?.attendance?.overallPercentage !== undefined
-              ? `${Math.round(teacherClassDetail.attendance.overallPercentage)}%`
-              : attendanceSummary ? `${Math.round(attendanceSummary.rate)}%` : "0%"} 
+            value={
+              attendanceSummary && attendanceSummary.total > 0
+                ? `${Math.round(attendanceSummary.rate)}%`
+                : teacherClassDetail?.attendance?.totalRecords > 0 &&
+                    teacherClassDetail?.attendance?.overallPercentage !== undefined
+                  ? `${Math.round(teacherClassDetail.attendance.overallPercentage)}%`
+                  : "0%"
+            }
             isLoading={isAttendanceSummaryLoading && !teacherClassDetail}
           />
         </div>

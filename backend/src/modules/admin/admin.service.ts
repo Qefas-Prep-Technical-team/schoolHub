@@ -36,7 +36,7 @@ const normalizeName = (name: string): string => {
 
 interface CreateStudentParams {
   fullName: string;
-  classId: string;
+  classId?: string;
   schoolId: string;
   gender?: Gender;
   adminId: string;
@@ -72,16 +72,18 @@ export const createStudentService = async (params: CreateStudentParams) => {
   // 3. Enforce subscription student limit
   await enforceStudentLimit(schoolId);
 
-  // 4. Verify class exists and belongs to the school
-  const targetClass = await prisma.class.findFirst({
-    where: {
-      id: classId,
-      schoolId,
-    },
-  });
+  // 4. Verify class exists and belongs to the school (when a class is selected)
+  if (classId) {
+    const targetClass = await prisma.class.findFirst({
+      where: {
+        id: classId,
+        schoolId,
+      },
+    });
 
-  if (!targetClass) {
-    throw new Error("Class not found in this school");
+    if (!targetClass) {
+      throw new Error("Class not found in this school");
+    }
   }
 
   // 5. Generate unique Email & Password
@@ -144,13 +146,15 @@ export const createStudentService = async (params: CreateStudentParams) => {
     // Enroll in School via Lifecycle Service
     await StudentLifecycleService.enrollStudentInSchool(tx, student.id, schoolId, adminId);
 
-    // Enroll student in class
-    await tx.classEnrollment.create({
-      data: {
-        classId: classId,
-        studentId: student.id,
-      },
-    });
+    // Enroll student in class when a class was selected
+    if (classId) {
+      await tx.classEnrollment.create({
+        data: {
+          classId,
+          studentId: student.id,
+        },
+      });
+    }
 
     // Initialize Student Free Plan
     await UserSubscriptionService.initializeFreePlan(student.id, UserRole.STUDENT, tx);

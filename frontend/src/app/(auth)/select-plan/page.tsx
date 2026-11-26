@@ -3,11 +3,18 @@ import React, { useState } from 'react';
 import Box from '@mui/material/Box';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import PricingTab from '@/components/pricing/PricingTab';
+import { useFetchPricing } from '@/components/pricing/query';
+import { summarizeYearlySavings } from '@/lib/pricingResolver';
 import { useBillingStore } from '@/utils/PricingPage';
 import { motion } from 'framer-motion';
 
 function SelectPlanContent() {
     const { billingType, setBillingType } = useBillingStore();
+    const { data: rawPlans } = useFetchPricing();
+    const savingsCopy = React.useMemo(
+        () => summarizeYearlySavings(rawPlans).fullCopy,
+        [rawPlans]
+    );
 
     return (
         <Box component={"main"} className='flex min-h-screen w-full items-center justify-start flex-col overflow-x-hidden pt-24 bg-slate-50 dark:bg-slate-950'>
@@ -68,7 +75,7 @@ function SelectPlanContent() {
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
                         </span>
-                        <span className="text-sm font-bold text-green-700 dark:text-green-400">Save 20% with yearly billing</span>
+                        <span className="text-sm font-bold text-green-700 dark:text-green-400">{savingsCopy}</span>
                     </motion.div>
                 </div>
             </div>

@@ -59,9 +59,10 @@ export default function ProBuilderPage() {
   const skipAutoSave = useRef(true);
 
   useEffect(() => {
-    if (landingData?.landingPage && !initialized.current) {
+    const rawLanding = landingData?.landingPage || landingData;
+    if (rawLanding && !initialized.current) {
       initialized.current = true;
-      const sourceData = landingData.landingPage.draftData || landingData.landingPage;
+      const sourceData = rawLanding.draftData || rawLanding;
 
       const savedPages = sourceData.customPages;
       if (Array.isArray(savedPages) && savedPages.length > 0) {
@@ -73,18 +74,26 @@ export default function ProBuilderPage() {
           title: "Home",
           slug: "/",
           blocks: [
-            { id: "block-1", type: "HERO" as BlockType, content: { title: "Welcome to Our School", subtitle: "A place to learn and grow." } }
-          ]
+            {
+              id: "block-1",
+              type: "HERO" as BlockType,
+              content: {
+                title: schoolProfile?.name || "Welcome",
+                subtitle: schoolProfile?.motto || "A place to learn and grow.",
+                bgImage: schoolProfile?.bannerImage || "",
+              },
+            },
+          ],
         };
         setPages([defaultPage]);
         setActivePageId(defaultPage.id);
       }
 
-      setHeroTitle(sourceData.heroTitle || "");
-      setHeroSubtitle(sourceData.heroSubtitle || "");
-      setAboutTitle(sourceData.aboutTitle || "");
-      setAboutText(sourceData.aboutText || "");
-      setPrimaryColor(sourceData.primaryColor || "#3b82f6");
+      setHeroTitle(sourceData.heroTitle || schoolProfile?.name || "");
+      setHeroSubtitle(sourceData.heroSubtitle || schoolProfile?.motto || "");
+      setAboutTitle(sourceData.aboutTitle || (schoolProfile?.name ? `About ${schoolProfile.name}` : ""));
+      setAboutText(sourceData.aboutText || schoolProfile?.description || "");
+      setPrimaryColor(sourceData.primaryColor || "#2563eb");
       setFeatures(sourceData.features || []);
       setTestimonials(sourceData.testimonials || []);
 
@@ -92,7 +101,7 @@ export default function ProBuilderPage() {
         skipAutoSave.current = false;
       }, 1000);
     }
-  }, [landingData]);
+  }, [landingData, schoolProfile]);
 
   useEffect(() => {
     if (skipAutoSave.current || !schoolId) return;
@@ -125,13 +134,16 @@ export default function ProBuilderPage() {
   const subdomain = schoolProfile?.subdomain;
   const subdomainUrl = useMemo(() => {
     if (!subdomain) return "";
-    const baseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000";
+    const baseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL;
+    if (!baseUrl) return `https://${subdomain}.qefashub.com`;
     try {
       const url = new URL(baseUrl);
-      if (url.hostname === "localhost") return `${url.protocol}//${subdomain}.localhost:${url.port || "3000"}`;
+      if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+        return `${url.protocol}//${subdomain}.lvh.me:${url.port || "3000"}`;
+      }
       return `${url.protocol}//${subdomain}.${url.hostname}`;
-    } catch (e) {
-      return `http://${subdomain}.localhost:3000`;
+    } catch {
+      return `https://${subdomain}.qefashub.com`;
     }
   }, [subdomain]);
 

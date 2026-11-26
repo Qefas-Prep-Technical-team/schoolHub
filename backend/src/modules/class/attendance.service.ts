@@ -201,31 +201,68 @@ const notifyParentsOfAttendance = async (records: any[]) => {
 };
 
 export const getClassAttendanceSummaryService = async (classId: string, month?: string) => {
-  const where: any = { classId };
+  const where: {
+    classId: string;
+    date?: { gte: Date; lte: Date };
+  } = { classId };
+
   if (month) {
-    const [year, m] = month.split('-').map(Number);
-    const startDate = new Date(Date.UTC(year, m - 1, 1));
-    const endDate = new Date(Date.UTC(year, m, 0, 23, 59, 59, 999));
-    where.date = {
-      gte: startDate,
-      lte: endDate,
-    };
+    const [year, m] = month.split("-").map(Number);
+    if (!Number.isNaN(year) && !Number.isNaN(m) && m >= 1 && m <= 12) {
+      const startDate = new Date(Date.UTC(year, m - 1, 1));
+      const endDate = new Date(Date.UTC(year, m, 0, 23, 59, 59, 999));
+      where.date = {
+        gte: startDate,
+        lte: endDate,
+      };
+    }
   }
 
-  const attendances = await withRetry(() => prisma.attendance.findMany({
-    where,
-  }), "getClassAttendanceSummaryService");
+  const attendances = await withRetry(
+    () =>
+      prisma.attendance.findMany({
+        where,
+        select: {
+          status: true,
+          date: true,
+        },
+      }),
+    "getClassAttendanceSummaryService",
+  );
 
   const total = attendances.length;
-  const present = attendances.filter(a => a.status === 'present').length;
-  const absent = attendances.filter(a => a.status === 'absent').length;
-  const late = attendances.filter(a => a.status === 'late').length;
+  let present = 0;
+  let late = 0;
+  let absent = 0;
+  let excused = 0;
+  let other = 0;
+  const distinctDates = new Set<string>();
+
+  for (const record of attendances) {
+    if (record.date) {
+      distinctDates.add(new Date(record.date).toISOString().split("T")[0]);
+    }
+    const normalized = String(record.status || "").trim().toLowerCase();
+    if (normalized === "present") present++;
+    else if (normalized === "late") late++;
+    else if (normalized === "absent") absent++;
+    else if (normalized === "excused") excused++;
+    else other++;
+  }
+
+  // Attended = present + late; brand-new classes with 0 records report 0% (never 100%).
+  const attended = present + late;
+  const rate = total > 0 ? Math.round((attended / total) * 1000) / 10 : 0;
 
   return {
     total,
     present,
-    absent,
     late,
-    rate: total > 0 ? (present / total) * 100 : 100,
+    absent,
+    excused,
+    other,
+    sessionsCount: distinctDates.size,
+    hasRecords: total > 0,
+    rate,
   };
 };

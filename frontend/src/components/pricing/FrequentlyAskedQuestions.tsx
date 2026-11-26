@@ -7,8 +7,14 @@ import { PRICING_FAQ } from '@/lib/constants/plansData';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Minus, MessageCircle, ArrowRight } from 'lucide-react';
 
-const FrequentlyAskedQuestions: FC = () => {
-    const { data: apiData } = useFetchPricingFAQ()
+import type { FrequentlyAskedQuestions as PricingFaqItem } from '../Types/Home';
+
+interface FrequentlyAskedQuestionsProps {
+    initialFaq?: PricingFaqItem[];
+}
+
+const FrequentlyAskedQuestions: FC<FrequentlyAskedQuestionsProps> = ({ initialFaq }) => {
+    const { data: apiData } = useFetchPricingFAQ(initialFaq)
     const data = apiData || PRICING_FAQ;
     const [openIndex, setOpenIndex] = React.useState<string | null>(null);
 
@@ -32,30 +38,27 @@ const FrequentlyAskedQuestions: FC = () => {
 
                 <div className="space-y-4">
                     {data && data.map((item) => (
-                        <div 
+                        <div
                             key={item.question}
-                            className={`group rounded-3xl border-2 transition-all duration-300 ${
-                                openIndex === item.question 
-                                ? 'border-blue-600/20 bg-blue-50/30 dark:bg-blue-900/10' 
-                                : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-200 dark:hover:border-slate-700'
-                            }`}
+                            className={`group rounded-3xl border-2 transition-all duration-300 ${openIndex === item.question
+                                    ? 'border-blue-600/20 bg-blue-50/30 dark:bg-blue-900/10'
+                                    : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-200 dark:hover:border-slate-700'
+                                }`}
                         >
                             <button
                                 onClick={() => setOpenIndex(openIndex === item.question ? null : item.question)}
                                 className="w-full flex items-center justify-between p-8 text-left"
                             >
-                                <h3 className={`text-xl font-bold transition-colors duration-300 ${
-                                    openIndex === item.question ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-white'
-                                }`}>
+                                <h3 className={`text-xl font-bold transition-colors duration-300 ${openIndex === item.question ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-white'
+                                    }`}>
                                     {item.question}
                                 </h3>
-                                <div className={`flex-shrink-0 ml-4 p-2 rounded-xl transition-all duration-300 ${
-                                    openIndex === item.question ? 'bg-blue-600 text-white rotate-90' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                                }`}>
+                                <div className={`flex-shrink-0 ml-4 p-2 rounded-xl transition-all duration-300 ${openIndex === item.question ? 'bg-blue-600 text-white rotate-90' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                                    }`}>
                                     {openIndex === item.question ? <Minus className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
                                 </div>
                             </button>
-                            
+
                             <AnimatePresence>
                                 {openIndex === item.question && (
                                     <motion.div
@@ -76,13 +79,13 @@ const FrequentlyAskedQuestions: FC = () => {
                 </div>
             </Box>
 
-            <motion.div 
+            <motion.div
                 whileHover={{ y: -5 }}
                 className="mt-40 max-w-[1152px] mx-auto p-8 md:p-12 rounded-[2rem] md:rounded-[3.5rem] bg-slate-900 dark:bg-blue-600 text-white shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 group"
             >
                 {/* Background Pattern */}
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.1),transparent)] pointer-events-none" />
-                
+
                 <div className="space-y-4 text-center md:text-left relative z-10">
                     <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/10 text-white text-xs font-black uppercase tracking-widest">
                         <MessageCircle className="w-4 h-4" />
