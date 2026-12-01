@@ -26,7 +26,7 @@ const assignmentSchema = z.object({
 type AssignmentFormValues = z.infer<typeof assignmentSchema>;
 
 interface CreateAssignmentFormProps {
-  onSuccess?: (assignmentId: string) => void;
+  onSuccess?: (assignmentId: string, title?: string) => void;
 }
 
 export default function CreateAssignmentForm({ onSuccess }: CreateAssignmentFormProps) {
@@ -68,11 +68,12 @@ export default function CreateAssignmentForm({ onSuccess }: CreateAssignmentForm
         teacherId: user?.id,
       });
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: { data?: Array<{ id?: string }> }, variables: AssignmentFormValues) => {
       toast.success('Assignment created successfully!');
       queryClient.invalidateQueries({ queryKey: ['teacher-exams'] });
-      if (onSuccess && data?.data?.[0]?.id) {
-        onSuccess(data.data[0].id);
+      const createdId = data?.data?.[0]?.id;
+      if (onSuccess && createdId) {
+        onSuccess(createdId, variables.title);
       }
     },
     onError: (error: any) => {

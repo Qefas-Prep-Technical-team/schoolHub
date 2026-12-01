@@ -7,13 +7,13 @@ import {
 } from "../auth/secure-store";
 import { authEvents } from "../auth/authEvents";
 import { networkEvents } from "./networkEvents";
+import { getLocationHeaders } from "../utils/deviceLocation";
 
 import { Platform, AppState, AppStateStatus } from "react-native";
 import * as Device from 'expo-device';
 
-// Set the base API URL (could be injected via environment variable EXPO_PUBLIC_API_URL)
-const fallbackUrl = 'http://192.168.0.182:5000/api'; // Local backend IP from ipconfig
-const API_URL = process.env.EXPO_PUBLIC_API_URL || fallbackUrl;
+// Base API URL — see lib/config.ts (auto-detects the dev machine's LAN IP in development)
+import { API_URL } from "../config";
 
 export const apiClient = axios.create({
   baseURL: API_URL,
@@ -88,6 +88,7 @@ apiClient.interceptors.request.use(
       const deviceName = Device.modelName || Device.deviceName || (Platform.OS === "ios" ? "iPhone" : "Android Device");
       config.headers["x-device-model"] = `${deviceName} (Mobile App)`;
       config.headers["x-os-version"] = `${Device.osName || (Platform.OS === "ios" ? "iOS" : "Android")} ${Device.osVersion || Platform.Version}`;
+      Object.assign(config.headers, getLocationHeaders());
     }
 
     return config;
@@ -187,7 +188,8 @@ AppState.addEventListener("change", (nextAppState: AppStateStatus) => {
         const payloadBase64 = token.split(".")[1];
         if (payloadBase64) {
           // React Native standard base64 atob fallback
-          const decodedStr = typeof atob === "function" ? atob(payloadBase64) : Buffer.from(payloadBase64, "base64").toString("utf-8");
+          const b64 = payloadBase64.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payloadBase64.length / 4) * 4, "=");
+          const decodedStr = atob(b64);
           const decoded = JSON.parse(decodedStr);
           if (decoded.exp && decoded.exp * 1000 - Date.now() < 120000) {
             executeMobileRefreshToken().catch(() => {});

@@ -3,7 +3,6 @@ import * as React from 'react';
 import Toolbar from '@mui/material/Toolbar';
 import BigNavBar from './BigNavBar';
 import { MiniNav } from './MiniNav';
-import NextTopLoader from 'nextjs-toploader';
 import { usePathname } from 'next/navigation';
 
 
@@ -85,7 +84,6 @@ function NavBar() {
                         <BigNavBar pages={pages} />
                         <MiniNav pages={pages} />
                     </Toolbar>
-                    <NextTopLoader showSpinner={false} color="#2563eb" height={3} />
                 </header>
             </div>
         )

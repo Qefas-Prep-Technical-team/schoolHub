@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
@@ -22,7 +22,7 @@ import { toastConfig } from '../components/toast/CustomToast';
 import { apiClient } from '../lib/api/client';
 import { registerForPushNotificationsAsync } from '../lib/utils/notifications';
 import { authEvents } from '../lib/auth/authEvents';
-import { clearTokens, clearUserRole } from '../lib/auth/secure-store';
+import { clearTokens, getUserRole } from '../lib/auth/secure-store';
 import { OfflineBanner } from '../components/ui/OfflineBanner';
 
 // Disable Reanimated strict mode to hide spammy warnings from navigation libraries
@@ -86,9 +86,11 @@ export default function RootLayout() {
   // Listen for forced logout events from the API client
   useEffect(() => {
     const unsubscribe = authEvents.subscribe(async () => {
+      // Keep the stored role so the user lands back on their own portal's
+      // login with the "session expired" banner, like the web.
+      const role = await getUserRole().catch(() => null);
       try {
         await clearTokens();
-        await clearUserRole();
         queryClient.clear();
       } catch (e) {
         console.warn('Error during forced logout cleanup:', e);
@@ -98,7 +100,11 @@ export default function RootLayout() {
         // can trigger before expo-router's navigator is ready, causing a crash.
         setTimeout(() => {
           try {
-            router.replace('/');
+            if (role) {
+              router.replace({ pathname: '/(auth)/login', params: { session: 'expired' } });
+            } else {
+              router.replace('/');
+            }
           } catch (navError) {
             console.warn('Navigation error during forced logout:', navError);
           }
@@ -139,6 +145,7 @@ export default function RootLayout() {
             <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
             <Stack.Screen name="admin-quick-actions" options={{ headerShown: false }} />
             <Stack.Screen name="admin-profile" options={{ headerShown: false }} />
+            <Stack.Screen name="admin-settings" options={{ headerShown: false }} />
             <Stack.Screen name="admin-add-student" options={{ headerShown: false }} />
             <Stack.Screen name="admin-add-class" options={{ headerShown: false }} />
             <Stack.Screen name="admin-subscription" options={{ headerShown: false }} />

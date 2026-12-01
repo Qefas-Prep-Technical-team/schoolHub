@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { ScrollView, View, RefreshControl, InteractionManager } from 'react-native';
+import { ScrollView, View, RefreshControl } from 'react-native';
+import { runAfterInteractions } from '@/lib/utils/afterInteractions';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { TopNavBar } from '../../components/student-dashboard/TopNavBar';
@@ -40,13 +41,12 @@ export default function StudentHomeScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!isConnected) return;
-      const task = InteractionManager.runAfterInteractions(() => {
+      return runAfterInteractions(() => {
         refetchProfile();
         refetchExams();
         refetchGrades();
         refetchClass();
       });
-      return () => task.cancel();
     }, [refetchProfile, refetchExams, refetchGrades, refetchClass, isConnected])
   );
 

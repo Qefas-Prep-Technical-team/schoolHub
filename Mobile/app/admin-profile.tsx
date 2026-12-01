@@ -45,6 +45,17 @@ export default function AdminProfileScreen() {
 
   const inputBorder = isDark ? '#1e293b' : '#e2e8f0';
 
+  // Plain style (not toggled className): adding `shadow-sm`/`dark:` classes after the first
+  // render makes css-interop remount the component, which froze this screen on iOS.
+  const activeToggleStyle = {
+    backgroundColor: isDark ? '#1e293b' : '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  };
+
   return (
     <View className="flex-1 bg-slate-50 dark:bg-slate-950">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
@@ -60,7 +71,7 @@ export default function AdminProfileScreen() {
               <ChevronLeft size={24} color="#ffffff" />
             </TouchableOpacity>
             <Text className="text-white font-black text-xl italic tracking-widest uppercase">ID.Card</Text>
-            <TouchableOpacity onPress={() => router.push('/(admin-tabs)/settings')} className="h-10 w-10 bg-white/20 rounded-full items-center justify-center backdrop-blur-md border border-white/30">
+            <TouchableOpacity onPress={() => router.push('/admin-settings' as any)} className="h-10 w-10 bg-white/20 rounded-full items-center justify-center backdrop-blur-md border border-white/30">
               <Settings size={20} color="#ffffff" />
             </TouchableOpacity>
           </SafeAreaView>
@@ -96,13 +107,15 @@ export default function AdminProfileScreen() {
           <View className="flex-row p-1.5 bg-slate-200/50 dark:bg-slate-900/50 rounded-full border border-slate-200 dark:border-slate-800">
             <TouchableOpacity 
               onPress={() => setActiveTab('admin')}
-              className={`flex-1 py-3 rounded-full items-center justify-center ${activeTab === 'admin' ? 'bg-white dark:bg-slate-800 shadow-sm' : ''}`}
+              className="flex-1 py-3 rounded-full items-center justify-center"
+              style={activeTab === 'admin' ? activeToggleStyle : undefined}
             >
               <Text className={`text-[11px] font-black uppercase tracking-widest ${activeTab === 'admin' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'}`}>Admin Details</Text>
             </TouchableOpacity>
             <TouchableOpacity 
               onPress={() => setActiveTab('school')}
-              className={`flex-1 py-3 rounded-full items-center justify-center ${activeTab === 'school' ? 'bg-white dark:bg-slate-800 shadow-sm' : ''}`}
+              className="flex-1 py-3 rounded-full items-center justify-center"
+              style={activeTab === 'school' ? activeToggleStyle : undefined}
             >
               <Text className={`text-[11px] font-black uppercase tracking-widest ${activeTab === 'school' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'}`}>School Profile</Text>
             </TouchableOpacity>
@@ -128,7 +141,7 @@ export default function AdminProfileScreen() {
                 
                 <View className="mt-2">
                   <InfoItem icon={<User size={18} />} label="Legal Name" value={user?.name || 'System Admin'} description="Verified registration name." />
-                  <InfoItem icon={<Mail size={18} />} label="Email" value={user?.email || 'admin@schoolhub.edu'} description="Primary contact address." />
+                  <InfoItem icon={<Mail size={18} />} label="Email" value={user?.email || 'admin@qefashub.com'} description="Primary contact address." />
                   <InfoItem icon={<Phone size={18} />} label="Phone" value="+1 (555) 123-4567" description="Direct contact number." isLast />
                 </View>
               </View>

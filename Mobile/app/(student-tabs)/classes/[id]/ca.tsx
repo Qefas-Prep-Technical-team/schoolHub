@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, FlatList, LayoutAnimation, UIManager, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, FlatList, LayoutAnimation } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useColorScheme } from 'nativewind';
@@ -10,9 +10,6 @@ import { useStudentProfile } from '@/lib/api/hooks/useStudent';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { CategoryStatsGrid } from '@/components/classes/CategoryStatsGrid';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 const getStatusInfo = (exam: any, attemptStatus?: string) => {
   if (attemptStatus === 'SCORED') {
@@ -534,7 +531,7 @@ export default function ClassCAScreen() {
                 </Text>
               )}
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </SafeAreaView>

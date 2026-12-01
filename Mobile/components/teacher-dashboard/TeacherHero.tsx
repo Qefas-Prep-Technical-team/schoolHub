@@ -34,7 +34,7 @@ export function TeacherHero() {
     ...(subjectNames.length > 0 ? [{ type: 'subjects' as const, subjects: subjectNames }] : [])
   ];
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const isAutoScrolling = useRef(true);
 
   useEffect(() => {

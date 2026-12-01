@@ -1,207 +1,179 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
-import { Sparkles, Activity, ShieldCheck, BarChart3, Gem, Lock } from 'lucide-react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { Lock, Sparkles, BarChart3 } from 'lucide-react-native';
 import DonutChart from '../ui/DonutChart';
-import Toast from 'react-native-toast-message';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { PulseSkeleton } from '@/components/ui/PulseSkeleton';
+import { DashboardCard, CardHeader, Pill, palette, ACCENT, TYPE, FONT } from './home/DashboardCard';
 
 interface SchoolPerformanceProps {
   analysis?: {
-    averageScore: number;
-    totalAssessments: number;
-    subjectBreakdown?: { name: string; average: number }[];
+    averageScore?: number;
+    totalAssessments?: number;
+    letterGrade?: string;
     insight?: string;
-    isPremium?: boolean;
-  };
+    subjectBreakdown?: { name: string; average: number }[];
+  } | null;
   isLoading?: boolean;
   hasPerformanceAccess?: boolean;
   primaryColor?: string;
 }
 
+const OUTER = 76;
+const INNER = 56;
+
+const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+/** Grade distribution across subjects (web: SchoolPerformance). Also the single AI upgrade prompt. */
 export const SchoolPerformance = ({
   analysis,
   isLoading,
   hasPerformanceAccess = false,
-  primaryColor = '#2563eb',
+  primaryColor = ACCENT,
 }: SchoolPerformanceProps) => {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const screenWidth = Dimensions.get('window').width;
+  const isDark = useColorScheme() === 'dark';
+  const c = palette(isDark);
 
-  const hasData = (analysis?.totalAssessments || 0) > 0;
+  const totalAssessments = num(analysis?.totalAssessments);
+  const hasData = totalAssessments > 0;
+  const avg = Math.round(num(analysis?.averageScore));
+  const grade =
+    analysis?.letterGrade && analysis.letterGrade !== 'N/A'
+      ? analysis.letterGrade
+      : hasData
+        ? avg >= 75 ? 'A' : avg >= 60 ? 'B' : avg >= 50 ? 'C' : 'D'
+        : '—';
 
-  const chartData = useMemo(() => {
-    if (!analysis || !analysis.subjectBreakdown) {
-      return [
-        { name: 'High Performers', value: 0, color: primaryColor },
-        { name: 'Average', value: 0, color: '#3b82f6' },
-        { name: 'Review', value: 0, color: '#f43f5e' },
-      ];
-    }
-
-    const excellentCount = analysis.subjectBreakdown.filter((s) => s.average >= 75).length;
-    const goodCount = analysis.subjectBreakdown.filter((s) => s.average >= 50 && s.average < 75).length;
-    const atRiskCount = analysis.subjectBreakdown.filter((s) => s.average < 50).length;
-    const total = excellentCount + goodCount + atRiskCount || 1;
-
+  const segments = useMemo(() => {
+    const list = Array.isArray(analysis?.subjectBreakdown) ? analysis!.subjectBreakdown! : [];
+    const high = list.filter((s) => num(s?.average) >= 75).length;
+    const mid = list.filter((s) => num(s?.average) >= 50 && num(s?.average) < 75).length;
+    const low = list.filter((s) => num(s?.average) < 50).length;
+    const total = high + mid + low || 1;
     return [
-      { name: 'High Performers', value: Math.round((excellentCount / total) * 100), color: primaryColor },
-      { name: 'Average', value: Math.round((goodCount / total) * 100), color: '#3b82f6' },
-      { name: 'Review', value: Math.round((atRiskCount / total) * 100), color: '#f43f5e' },
+      { name: 'Excelling', hint: '75% and above', count: high, value: Math.round((high / total) * 100), color: primaryColor },
+      { name: 'On track', hint: '50 – 74%', count: mid, value: Math.round((mid / total) * 100), color: '#F472B6' },
+      { name: 'Needs review', hint: 'Below 50%', count: low, value: Math.round((low / total) * 100), color: '#FDBA74' },
     ];
   }, [analysis, primaryColor]);
 
-  if (isLoading) {
-    return (
-      <View className="bg-slate-200 dark:bg-slate-800 rounded-[3rem] h-96 mb-6 mx-2 animate-pulse" />
-    );
-  }
+  if (isLoading) return <PulseSkeleton height={320} style={styles.skeleton} />;
 
   if (!hasPerformanceAccess) {
     return (
-      <View className="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[3rem] p-8 flex-col items-center justify-center relative overflow-hidden h-80 mb-6 mx-2">
-        <View className="w-16 h-16 bg-white dark:bg-slate-950 rounded-full flex items-center justify-center shadow-md mb-4 z-10 border border-slate-100 dark:border-slate-800">
-          <Lock size={32} color="#94a3b8" />
+      <DashboardCard isDark={isDark}>
+        <View style={styles.locked}>
+          <View style={[styles.lockIcon, { backgroundColor: c.accentSoft }]}>
+            <Lock size={20} color={ACCENT} />
+          </View>
+          <Text style={[styles.lockedTitle, { color: c.fg }]}>Unlock AI performance insights</Text>
+          <Text style={[styles.lockedText, { color: c.muted }]}>
+            See subject averages, grade distribution and an AI briefing for your school every week.
+          </Text>
+          <Pressable
+            onPress={() => router.push('/admin-subscription' as any)}
+            style={({ pressed }) => [styles.upgradeBtn, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+          >
+            <Sparkles size={16} color="#fff" />
+            <Text style={styles.upgradeText}>View plans</Text>
+          </Pressable>
         </View>
-        <Text className="text-xl font-LexendBlack text-slate-800 dark:text-white mb-3 z-10 text-center">
-          AI Performance Insights
-        </Text>
-        <Text className="text-xs font-Lexend text-slate-500 text-center mb-8 px-2 z-10 leading-relaxed">
-          Upgrade your subscription plan to unlock deep AI-driven analytics and performance trends for your institution.
-        </Text>
-        <TouchableOpacity 
-          className="px-8 py-4 rounded-full flex-row items-center justify-center shadow-md z-10"
-          style={{ backgroundColor: primaryColor }}
-          onPress={() => Toast.show({
-            type: 'info',
-            text1: 'Premium Feature',
-            text2: 'Please visit the billing portal on the web to upgrade your plan.',
-          })}
-        >
-          <Text className="text-white font-LexendBold text-xs uppercase tracking-widest">Upgrade Plan</Text>
-        </TouchableOpacity>
-      </View>
+      </DashboardCard>
     );
   }
 
   return (
-    <View className="bg-white/70 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800/50 rounded-[3rem] p-6 mb-6 mx-2 shadow-sm overflow-hidden relative">
-      {/* Ambient glow */}
-      <View style={[styles.glow, { backgroundColor: primaryColor }]} />
+    <DashboardCard isDark={isDark}>
+      <CardHeader
+        isDark={isDark}
+        title="Performance overview"
+        subtitle="Subjects by average score"
+        right={<Pill isDark={isDark} color={primaryColor} label={`${totalAssessments.toLocaleString()} records`} />}
+      />
 
-      <View className="flex-row items-center gap-3 mb-6 relative z-10">
-        <View 
-          className="h-10 w-10 rounded-2xl items-center justify-center shadow-lg"
-          style={{ backgroundColor: primaryColor }}
-        >
-          <Sparkles size={20} color="#fff" />
-        </View>
-        <Text className="text-xl font-LexendBlack text-slate-900 dark:text-white uppercase italic tracking-tighter">
-          School <Text style={{ color: primaryColor }}>Performance</Text>
-        </Text>
-      </View>
-
-      <View className="relative z-10">
-        <View className="p-5 rounded-[2rem] bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 shadow-sm relative overflow-hidden mb-4">
-          <View className="absolute left-0 top-0 w-1 h-full" style={{ backgroundColor: primaryColor }} />
-          <Text className="text-slate-600 dark:text-slate-300 font-LexendBold text-xs leading-relaxed mb-2">
-            {analysis?.insight || 'Analyzing school performance data to provide helpful insights...'}
-          </Text>
-          <View className="flex-row items-center gap-1.5 mt-1">
-            <Gem size={12} color={primaryColor} />
-            <Text className="text-[9px] font-LexendBlack uppercase tracking-widest" style={{ color: primaryColor }}>
-              AI-Powered Insight
-            </Text>
+      <View style={styles.body}>
+        <View style={styles.donutWrap}>
+          {/* Track ring so the chart reads even with no data */}
+          <View style={[styles.track, { borderColor: c.track }]} />
+          {hasData && <DonutChart data={segments} innerRadius={INNER} outerRadius={OUTER} />}
+          <View style={styles.center} pointerEvents="none">
+            <Text style={[styles.grade, { color: c.fg }]}>{hasData ? `${avg}%` : '—'}</Text>
+            <Text style={[styles.centerLabel, { color: c.faint }]}>{hasData ? `Grade ${grade}` : 'No data'}</Text>
           </View>
         </View>
 
-        <View className="flex-row gap-3 mb-6">
-          <View className="flex-1 p-4 rounded-[2rem] bg-slate-100/50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-700/50 shadow-sm items-center justify-center">
-            <View className="flex-row items-center gap-1.5 mb-1">
-              <Activity size={12} color={primaryColor} />
-              <Text className="text-[8px] font-LexendBlack uppercase tracking-widest" style={{ color: primaryColor }}>
-                School Avg
-              </Text>
-            </View>
-            <Text className="text-xl font-LexendBlack text-slate-800 dark:text-slate-100 uppercase tracking-tighter italic">
-              {hasData ? `${analysis?.averageScore}%` : "N/A"}
-            </Text>
-          </View>
-          
-          <View className="flex-1 p-4 rounded-[2rem] bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50 shadow-sm items-center justify-center">
-            <View className="flex-row items-center gap-1.5 mb-1">
-              <ShieldCheck size={12} color="#2563eb" />
-              <Text className="text-[8px] font-LexendBlack uppercase tracking-widest text-blue-600">
-                Status
-              </Text>
-            </View>
-            <Text className="text-xl font-LexendBlack text-slate-800 dark:text-slate-100 uppercase tracking-tighter italic">
-              Normal
-            </Text>
-          </View>
-        </View>
-
-        <View 
-          style={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: isDark ? 'rgba(2, 6, 23, 0.5)' : '#ffffff',
-            borderRadius: 40,
-            borderWidth: 1,
-            borderColor: isDark ? '#1e293b' : '#f1f5f9',
-            paddingVertical: 24,
-            marginBottom: 16
-          }}
-        >
-          <Text className="text-[10px] font-LexendBlack text-slate-400 uppercase tracking-widest mb-6">Grade Distribution</Text>
-          <DonutChart 
-            data={chartData}
-            innerRadius={60}
-            outerRadius={85}
-            centerLabel={{
-              title: 'Avg Grade',
-              value: hasData ? (analysis!.averageScore >= 75 ? 'A+' : analysis!.averageScore >= 60 ? 'B' : 'C') : 'N/A'
-            }}
-          />
-        </View>
-      </View>
-
-      {/* Footer Metrics */}
-      <View className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex-row items-center justify-between">
-        <View className="flex-row items-center">
-          <View className="flex-row -space-x-2 mr-3">
-            {chartData.map((item, i) => (
-              <View 
-                key={i} 
-                className="h-8 w-8 rounded-full border-[3px] border-white dark:border-slate-900 flex items-center justify-center shadow-sm" 
-                style={{ backgroundColor: item.color }}
-              >
-                <Text className="text-[7px] font-LexendBlack text-white">{item.value}%</Text>
+        <View style={styles.legend}>
+          {segments.map((s) => (
+            <View key={s.name} style={styles.legendRow}>
+              <View style={[styles.dot, { backgroundColor: s.color }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.legendName, { color: c.body }]}>{s.name}</Text>
+                <Text style={[styles.legendHint, { color: c.faint }]}>{s.hint}</Text>
               </View>
-            ))}
-          </View>
-          <Text className="text-[8px] font-LexendBlack uppercase tracking-widest text-slate-400">Dist</Text>
-        </View>
-        
-        <View className="flex-row items-center gap-2 bg-slate-900 dark:bg-slate-800 px-4 py-2 rounded-full shadow-sm">
-          <BarChart3 color={primaryColor} size={12} />
-          <Text className="text-[9px] font-LexendBlack text-white uppercase tracking-widest">
-            {analysis?.totalAssessments || 0} Records
-          </Text>
+              <Text style={[styles.legendValue, { color: c.fg }]}>{hasData ? `${s.value}%` : '—'}</Text>
+            </View>
+          ))}
         </View>
       </View>
-    </View>
+
+      {hasData && analysis?.insight ? (
+        <View style={[styles.note, { backgroundColor: c.accentSoft }]}>
+          <Sparkles size={16} color={ACCENT} />
+          <Text style={[styles.noteText, { color: c.body }]} numberOfLines={3}>
+            {analysis.insight.replace(/\s+/g, ' ').trim()}
+          </Text>
+        </View>
+      ) : null}
+
+      {!hasData && (
+        <View style={[styles.note, { backgroundColor: c.inset }]}>
+          <BarChart3 size={16} color={c.faint} />
+          <Text style={[styles.noteText, { color: c.muted }]}>
+            The distribution fills in as assessment and exam scores are published.
+          </Text>
+        </View>
+      )}
+    </DashboardCard>
   );
 };
 
 const styles = StyleSheet.create({
-  glow: {
+  skeleton: { marginHorizontal: 0, marginBottom: 24, borderRadius: 24 },
+  body: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  donutWrap: { width: OUTER * 2, height: OUTER * 2, alignItems: 'center', justifyContent: 'center' },
+  track: {
     position: 'absolute',
-    right: -50,
-    top: -50,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    opacity: 0.15,
-  }
+    width: OUTER * 2,
+    height: OUTER * 2,
+    borderRadius: OUTER,
+    borderWidth: OUTER - INNER,
+  },
+  center: { position: 'absolute', alignItems: 'center' },
+  grade: { fontFamily: FONT.bold, fontSize: TYPE.display, letterSpacing: -0.8 },
+  centerLabel: { fontFamily: FONT.regular, fontSize: TYPE.meta },
+  legend: { flex: 1, gap: 12 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  legendName: { fontFamily: FONT.bold, fontSize: TYPE.body },
+  legendHint: { fontFamily: FONT.regular, fontSize: TYPE.meta },
+  legendValue: { fontFamily: FONT.bold, fontSize: TYPE.body },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12, marginTop: 16 },
+  noteText: { flex: 1, fontFamily: FONT.regular, fontSize: TYPE.meta, lineHeight: 16 },
+  locked: { alignItems: 'center', paddingVertical: 8, gap: 8 },
+  lockIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  lockedTitle: { fontFamily: FONT.bold, fontSize: TYPE.title, textAlign: 'center' },
+  lockedText: { fontFamily: FONT.regular, fontSize: TYPE.body, textAlign: 'center', lineHeight: 20, paddingHorizontal: 8 },
+  upgradeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: ACCENT,
+    borderRadius: 999,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    marginTop: 8,
+    minHeight: 44,
+  },
+  upgradeText: { color: '#fff', fontFamily: FONT.bold, fontSize: TYPE.body },
 });

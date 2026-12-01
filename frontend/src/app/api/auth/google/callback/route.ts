@@ -149,6 +149,7 @@ export async function GET(request: NextRequest) {
         "x-location-permission": googleLocPerm,
         "x-client-timezone": googleTimezone,
         "cookie": deviceVerifiedCookie ? `deviceVerified=${deviceVerifiedCookie}` : "",
+        "x-internal-auth": process.env.INTERNAL_AUTH_SECRET || "",
       }
     });
 

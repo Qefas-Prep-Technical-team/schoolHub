@@ -1,8 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
-import { Clock, Zap, AlertTriangle, ArrowUpRight } from 'lucide-react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { AlertTriangle, ArrowUpRight, RefreshCw, CheckCircle2 } from 'lucide-react-native';
 import { useSubscriptionUsage } from '@/lib/api/hooks/useSubscriptionUsage';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { PulseSkeleton } from '@/components/ui/PulseSkeleton';
+import { DashboardCard, CardHeader, Pill, EmptyState, ProgressBar, palette, TYPE, FONT } from './home/DashboardCard';
 
 interface UsageLimitsCardProps {
   primaryColor?: string;
@@ -10,185 +13,128 @@ interface UsageLimitsCardProps {
   role?: 'ADMIN' | 'PARENT' | 'TEACHER' | 'STUDENT';
 }
 
-export const UsageLimitsCard = ({
-  primaryColor = '#2563eb',
-  title = "Usage Limits",
-  role = 'ADMIN'
-}: UsageLimitsCardProps) => {
-  // Removed useRouter
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+const pct = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : 0);
+const fmtLimit = (v: unknown) => (typeof v === 'number' && v >= 999999 ? '∞' : String(v ?? '—'));
 
-  const { data, isLoading, isError } = useSubscriptionUsage();
+/** Plan usage against limits (web: UsageLimitsCard). */
+export const UsageLimitsCard = ({ primaryColor = '#2563EB', title = 'Plan usage', role = 'ADMIN' }: UsageLimitsCardProps) => {
+  const isDark = useColorScheme() === 'dark';
+  const c = palette(isDark);
+  const { data, isLoading, isError, refetch } = useSubscriptionUsage();
 
-  if (isLoading) {
-    return (
-      <View className="bg-slate-200 dark:bg-slate-800 rounded-[3rem] h-96 mx-2 animate-pulse" />
-    );
-  }
+  if (isLoading) return <PulseSkeleton height={320} style={styles.skeleton} />;
 
   if (isError || !data) {
     return (
-      <View className="bg-white/70 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800/50 rounded-[3rem] p-10 mx-2 shadow-sm items-center justify-center h-80">
-        <View className="h-20 w-20 rounded-[2rem] bg-rose-50 dark:bg-rose-900/10 items-center justify-center border border-rose-100 dark:border-rose-900/20 mb-4">
-          <AlertTriangle size={36} color="#f43f5e" />
-        </View>
-        <Text className="text-xl font-LexendBlack text-slate-900 dark:text-white italic uppercase tracking-tight mb-2">
-          Protocol Interrupted
-        </Text>
-        <Text className="text-xs text-slate-500 dark:text-slate-400 font-LexendBold text-center max-w-[200px]">
-          System unable to synchronize institutional metrics.
-        </Text>
-      </View>
+      <DashboardCard isDark={isDark}>
+        <EmptyState
+          isDark={isDark}
+          icon={<AlertTriangle size={20} color="#f59e0b" />}
+          title="Couldn't load plan usage"
+          message="Check your connection and try again."
+          ctaLabel="Retry"
+          onCta={() => refetch()}
+        />
+      </DashboardCard>
     );
   }
 
-  const { usage, limits, percentages, planName, subscriptionStatus, isTrial } = data;
+  const { usage = {}, limits = {}, percentages = {}, planName, subscriptionStatus, isTrial } = data as any;
 
-  const allMetrics = [
-    { id: 'students', label: "Students", count: usage.students, limit: limits.students, percent: percentages.students, color: "#3b82f6" },
-    { id: 'exams', label: "Exams", count: usage.exams, limit: limits.exams, percent: percentages.exams, color: primaryColor },
-    { id: 'classes', label: "Classes", count: usage.classes, limit: limits.classes, percent: percentages.classes, color: "#a855f7" },
-    { id: 'teachers', label: "Teachers", count: usage.teachers, limit: limits.teachers, percent: percentages.teachers, color: "#f43f5e" },
-    { id: 'storage', label: "Storage", count: `${usage.storageGb}GB`, limit: `${limits.storageGb}GB`, percent: percentages.storage, color: "#10b981" },
-    { id: 'ai', label: "AI Usage", count: usage.aiUsage, limit: limits.aiUsage, percent: percentages.aiUsage, color: "#6366f1" },
-  ];
+  const metrics =
+    role === 'ADMIN'
+      ? [
+          { label: 'Students', count: usage.students, limit: limits.students, percent: percentages.students },
+          { label: 'Teachers', count: usage.teachers, limit: limits.teachers, percent: percentages.teachers },
+          { label: 'Classes', count: usage.classes, limit: limits.classes, percent: percentages.classes },
+          { label: 'Exams', count: usage.exams, limit: limits.exams, percent: percentages.exams },
+          { label: 'Storage', count: `${usage.storageGb ?? 0} GB`, limit: `${limits.storageGb ?? 0} GB`, percent: percentages.storage },
+          { label: 'AI usage', count: usage.aiUsage, limit: limits.aiUsage, percent: percentages.aiUsage },
+        ]
+      : [];
 
-  const metrics = allMetrics.filter(m => {
-    if (role === 'ADMIN') return true;
-    return false;
-  }).concat(
-    (data.planFeatures || [])
-      .filter((f: any) => f.enabled && f.limit > 0)
-      .map((f: any) => ({
-        id: f.name,
-        label: f.label,
-        count: 0,
-        limit: f.limit,
-        percent: 0,
-        color: "#64748b",
-      }))
-  );
-
-  const otherFeatures = (data.planFeatures || [])
-    .filter((f: any) => f.enabled && (f.limit <= 0 || !f.limit));
-
-  const hasWarning = Object.values(percentages).some((p) => (p as number) >= 80);
-
-  const getBarColor = (percentage: number, defaultColor: string) => {
-    if (percentage >= 90) return "#f43f5e";
-    if (percentage >= 80) return "#f59e0b";
-    return defaultColor;
-  };
-
-  const getTextColor = (percentage: number, defaultColor: string) => {
-    if (percentage >= 90) return "#e11d48";
-    if (percentage >= 80) return "#d97706";
-    return defaultColor;
-  };
+  const includedFeatures = ((data as any).planFeatures || []).filter((f: any) => f?.enabled && !(f.limit > 0));
+  const hasWarning = metrics.some((m) => pct(m.percent) >= 80);
+  const barColor = (p: number) => (p >= 90 ? '#f43f5e' : p >= 80 ? '#f59e0b' : primaryColor);
+  const status = isTrial ? 'Trial' : subscriptionStatus ? String(subscriptionStatus).toLowerCase().replace(/^\w/, (s) => s.toUpperCase()) : '';
 
   return (
-    <View
-      className="bg-white/70 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800/50 rounded-[3rem] p-6 mx-2 shadow-sm overflow-hidden relative mb-6"
-    >
+    <DashboardCard isDark={isDark}>
+      <CardHeader
+        isDark={isDark}
+        title={title}
+        subtitle={planName ? `${planName} plan` : undefined}
+        right={status ? <Pill isDark={isDark} color={hasWarning ? '#f59e0b' : '#10b981'} label={status} /> : undefined}
+      />
+
       {hasWarning && (
-        <View
-          className="absolute -top-12 -right-12 w-32 h-32 rounded-full opacity-20"
-          style={{ backgroundColor: '#f59e0b' }}
-        />
+        <View style={[styles.warning, { backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : '#fffbeb' }]}>
+          <AlertTriangle size={16} color="#d97706" />
+          <Text style={[styles.warningText, { color: isDark ? '#fcd34d' : '#92400e' }]}>
+            You're close to a plan limit. Upgrade to keep adding records.
+          </Text>
+        </View>
       )}
 
-      <View className="flex-row items-center justify-between mb-8 relative z-10">
-        <View className="flex-row items-center gap-3">
-          <View
-            className="w-12 h-12 rounded-2xl items-center justify-center shadow-sm"
-            style={{ backgroundColor: hasWarning ? 'rgba(245, 158, 11, 0.1)' : `${primaryColor}15` }}
-          >
-            {hasWarning ? <AlertTriangle size={20} color="#f59e0b" /> : <Clock size={20} color={primaryColor} />}
-          </View>
-          <View>
-            <View className="flex-row items-center gap-2 mb-1">
-              <Text className="font-LexendBlack text-base text-slate-900 dark:text-white uppercase tracking-tight">
-                {title}
+      {metrics.map((m) => {
+        const p = pct(m.percent);
+        return (
+          <View key={m.label} style={styles.metric}>
+            <View style={styles.metricTop}>
+              <Text style={[styles.metricLabel, { color: c.muted }]}>{m.label}</Text>
+              <Text style={[styles.metricValue, { color: p >= 80 ? barColor(p) : c.fg }]}>
+                {String(m.count ?? 0)}
+                <Text style={[styles.metricLimit, { color: c.faint }]}> / {fmtLimit(m.limit)}</Text>
               </Text>
-              <View className="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800">
-                <Text className="text-[8px] font-LexendBlack uppercase text-slate-600 dark:text-slate-400">
-                  {isTrial ? 'Trial' : subscriptionStatus}
-                </Text>
-              </View>
             </View>
-            <Text className="text-[9px] text-slate-500 font-LexendBold uppercase tracking-tight">
-              Current Plan: {planName}
-            </Text>
+            <ProgressBar isDark={isDark} percent={p} color={barColor(p)} />
+          </View>
+        );
+      })}
+
+      {includedFeatures.length > 0 && (
+        <View style={[styles.features, { borderTopColor: c.divider }]}>
+          <Text style={[styles.featuresTitle, { color: c.faint }]}>Included in your plan</Text>
+          <View style={styles.chips}>
+            {includedFeatures.map((f: any) => (
+              <View key={f.name ?? f.label} style={[styles.chip, { backgroundColor: c.inset, borderColor: c.divider }]}>
+                <CheckCircle2 size={12} color="#10b981" />
+                <Text style={[styles.chipText, { color: c.body }]}>{f.label}</Text>
+              </View>
+            ))}
           </View>
         </View>
-      </View>
+      )}
 
-      <View className="relative z-10">
-        {metrics.map((m, i) => (
-          <View key={i} className="mb-4">
-            <View className="flex-row justify-between items-end mb-2">
-              <Text className="text-xs font-LexendBold text-slate-500">
-                {m.label}
-              </Text>
-              <View className="flex-row items-baseline">
-                <Text
-                  className="text-sm font-LexendBlack tracking-tight"
-                  style={{ color: getTextColor(m.percent, primaryColor) }}
-                >
-                  {m.count}
-                </Text>
-                <Text className="text-[10px] font-LexendBold text-slate-400 ml-1">
-                  / {typeof m.limit === 'number' && m.limit >= 999999 ? "∞" : m.limit}
-                </Text>
-              </View>
-            </View>
-            <View className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-              <View
-                className="h-full rounded-full"
-                style={{
-                  width: `${m.percent}%`,
-                  backgroundColor: getBarColor(m.percent, primaryColor)
-                }}
-              />
-            </View>
-          </View>
-        ))}
-
-        {otherFeatures.length > 0 && (
-          <View className="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800/50">
-            <View className="flex-row items-center gap-2 mb-3">
-              <View className="w-1 h-1 rounded-full bg-slate-400" />
-              <Text className="text-[9px] font-LexendBlack uppercase tracking-widest text-slate-400">
-                Premium Features Locked-In
-              </Text>
-            </View>
-            <View className="flex-row flex-wrap gap-2">
-              {otherFeatures.map((f: any, i: number) => (
-                <View
-                  key={i}
-                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50"
-                >
-                  <Text className="text-[9px] font-LexendBlack uppercase tracking-tight text-slate-600 dark:text-slate-400">
-                    {f.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-      </View>
-
-      <TouchableOpacity
-        className="w-full mt-8 h-14 rounded-2xl flex-row items-center justify-center gap-2 relative z-10"
-        style={{ backgroundColor: hasWarning ? '#f59e0b' : primaryColor }}
-        onPress={() => { }}
+      <Pressable
+        onPress={() => router.push('/admin-subscription' as any)}
+        style={({ pressed }) => [
+          styles.cta,
+          { backgroundColor: hasWarning ? '#f59e0b' : primaryColor },
+          pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+        ]}
       >
-        <Text className="font-LexendBlack uppercase tracking-widest text-[11px] text-white">
-          Upgrade Capacity
-        </Text>
-        <ArrowUpRight size={14} color="#fff" />
-      </TouchableOpacity>
-    </View>
+        <Text style={styles.ctaText}>{hasWarning ? 'Upgrade plan' : 'Manage plan'}</Text>
+        <ArrowUpRight size={16} color="#fff" />
+      </Pressable>
+    </DashboardCard>
   );
 };
+
+const styles = StyleSheet.create({
+  skeleton: { marginHorizontal: 0, marginBottom: 24, borderRadius: 24 },
+  warning: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12, marginBottom: 16 },
+  warningText: { flex: 1, fontFamily: FONT.regular, fontSize: TYPE.meta, lineHeight: 16 },
+  metric: { marginBottom: 16 },
+  metricTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
+  metricLabel: { fontFamily: FONT.regular, fontSize: TYPE.body },
+  metricValue: { fontFamily: FONT.bold, fontSize: TYPE.body },
+  metricLimit: { fontFamily: FONT.regular, fontSize: TYPE.meta },
+  features: { borderTopWidth: 1, paddingTop: 16, marginBottom: 8 },
+  featuresTitle: { fontFamily: FONT.bold, fontSize: TYPE.meta, marginBottom: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
+  chipText: { fontFamily: FONT.regular, fontSize: TYPE.meta },
+  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, minHeight: 48, marginTop: 8 },
+  ctaText: { color: '#fff', fontFamily: FONT.bold, fontSize: TYPE.body },
+});

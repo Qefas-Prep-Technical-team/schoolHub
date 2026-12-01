@@ -77,7 +77,7 @@ export default function AdminQuickActionsScreen() {
       icon: Settings, 
       color: '#64748b', 
       bg: isDark ? '#1e293b' : '#f1f5f9', 
-      route: '/(admin-tabs)/settings' 
+      route: '/admin-settings' 
     },
   ];
 

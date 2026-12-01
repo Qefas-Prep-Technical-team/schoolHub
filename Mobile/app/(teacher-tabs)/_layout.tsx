@@ -111,6 +111,13 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
 
 export default function TeacherTabLayout() {
   return (
-    <Tabs tabBar={(props) => <CustomTabBar {...props} />} screenOptions={{ headerShown: false }} />
+    <Tabs tabBar={(props) => <CustomTabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="ca" />
+      <Tabs.Screen name="exams" />
+      <Tabs.Screen name="classes" />
+      <Tabs.Screen name="settings" />
+      <Tabs.Screen name="students" />
+    </Tabs>
   );
 }

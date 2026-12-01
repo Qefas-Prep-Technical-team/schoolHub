@@ -1,12 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, Platform, ActivityIndicator, Alert, TextInput, TouchableWithoutFeedback, LayoutAnimation, UIManager, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, Platform, ActivityIndicator, Alert, TextInput, TouchableWithoutFeedback, LayoutAnimation, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 
-if (
-  Platform.OS === 'android' &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 import { Plus, Share2, FileText, CheckCircle2, ChevronRight, BarChart3, Users, MessageSquare, X, Filter, BookOpen, ClipboardList, GraduationCap, LayoutGrid, Gem, Search } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from '@/hooks/use-color-scheme';

@@ -103,7 +103,7 @@ export function BorderBeam({
           locations={[0.2, 0.48, 0.5, 0.501]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
       </Animated.View>
 

@@ -1,219 +1,130 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { BarChart } from 'react-native-chart-kit';
-import { BookOpen, TrendingUp, Zap, Lightbulb } from 'lucide-react-native';
-import { useMyPerformanceAnalysis } from '@/lib/api/hooks/useSchool';
+import { BookOpen, Trophy, TrendingUp } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { useAiInsightsAccess, useMyPerformanceAnalysis } from '@/lib/api/hooks/useSchool';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { PulseSkeleton } from '@/components/ui/PulseSkeleton';
+import { DashboardCard, CardHeader, StatTile, EmptyState, palette, TYPE, FONT } from './home/DashboardCard';
 
 interface AcademicPerformanceChartProps {
   primaryColor?: string;
+  /** @deprecated kept for call-site compatibility; the school is resolved from the signed-in admin */
   stats?: any;
 }
 
-// Safe hex to RGB converter - prevents crash when .match() returns null
-const hexToRgb = (hex: string): string => {
-  const clean = hex.replace('#', '');
-  const parts = clean.match(/.{2}/g);
-  if (!parts || parts.length < 3) return '37, 99, 235'; // fallback blue-600
-  return parts.map(c => parseInt(c, 16)).join(', ');
+// Non-finite values (null/undefined/NaN) make react-native-svg crash natively on iOS
+const toFinite = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
 };
 
+const hexToRgb = (hex: string): string => {
+  const parts = hex.replace('#', '').match(/.{2}/g);
+  if (!parts || parts.length < 3) return '79, 70, 229';
+  return parts.map((c) => parseInt(c, 16)).join(', ');
+};
 
-export const AcademicPerformanceChart = ({ primaryColor = '#2563eb', stats }: AcademicPerformanceChartProps) => {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const screenWidth = Dimensions.get('window').width;
+/**
+ * Subject averages as a bar chart. The AI insight text lives in the hero banner, so it isn't
+ * repeated here; when the plan has no AI insights this card hides and SchoolPerformance shows
+ * the single upgrade prompt.
+ */
+export const AcademicPerformanceChart = ({ primaryColor = '#4f46e5' }: AcademicPerformanceChartProps) => {
+  const isDark = useColorScheme() === 'dark';
+  const c = palette(isDark);
+  const { width: screenWidth } = useWindowDimensions();
 
-  // Pass schoolId when available so backend can return school-scoped AI insights
-  const { data: analysis, isLoading, error } = useMyPerformanceAnalysis(stats?.schoolId || stats);
-  const isAccessDenied = error && (error as any)?.response?.status === 403;
+  const { data: hasAccess, isLoading: isCheckingAccess } = useAiInsightsAccess();
+  const { data: analysis, isLoading, error } = useMyPerformanceAnalysis();
+  const isAccessDenied = hasAccess === false || (error as any)?.response?.status === 403;
 
-  const chartData = useMemo(() => {
-    if (!analysis?.subjectBreakdown || analysis.subjectBreakdown.length === 0) {
-      return null;
-    }
+  const breakdown = useMemo(
+    () =>
+      (Array.isArray(analysis?.subjectBreakdown) ? analysis.subjectBreakdown : [])
+        .filter((s: any) => s && s.name)
+        .map((s: any) => ({ name: String(s.name), average: Math.round(toFinite(s.average)) })),
+    [analysis]
+  );
 
-    // Take max 6 subjects for readability on mobile
-    const breakdown = analysis.subjectBreakdown.slice(0, 6);
-
-    return {
-      labels: breakdown.map((s: any) => s.name.substring(0, 4)),
-      datasets: [
-        {
-          data: breakdown.map((s: any) => Math.round(s.average))
-        }
-      ]
-    };
-  }, [analysis]);
-
-  const insights = useMemo(() => {
-    if (!analysis?.subjectBreakdown || analysis.subjectBreakdown.length === 0) {
-      return { avg: 0, best: { average: 0, name: 'N/A' } };
-    }
-
-    const values = analysis.subjectBreakdown.map((d: any) => d.average);
-    const avg = Math.round(values.reduce((a: number, b: number) => a + b, 0) / values.length);
-    const best = analysis.subjectBreakdown.reduce((p: any, c: any) => (p.average > c.average ? p : c));
+  const summary = useMemo(() => {
+    if (breakdown.length === 0) return { avg: 0, best: null as null | { name: string; average: number } };
+    const avg = Math.round(breakdown.reduce((a: number, s: any) => a + s.average, 0) / breakdown.length);
+    const best = breakdown.reduce((p: any, s: any) => (s.average > p.average ? s : p));
     return { avg, best };
-  }, [analysis]);
+  }, [breakdown]);
 
-  if (isLoading) {
-    return (
-      <View className="bg-slate-200 dark:bg-slate-800 rounded-[3rem] h-80 mb-6 mx-2 animate-pulse" />
-    );
-  }
+  if (isAccessDenied) return null;
+  if (isCheckingAccess || isLoading) return <PulseSkeleton height={320} style={styles.skeleton} />;
+
+  const top = breakdown.slice(0, 6); // readable on a phone
 
   return (
-    <View
-      style={{
-        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.8)' : 'rgba(255, 255, 255, 0.7)',
-        borderColor: isDark ? 'rgba(30, 41, 59, 0.5)' : '#f1f5f9',
-        borderWidth: 1,
-        borderRadius: 48,
-        padding: 24,
-        marginBottom: 24,
-        marginHorizontal: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        position: 'relative',
-        overflow: 'hidden'
-      }}
-    >
-      <View
-        style={[
-          styles.glow,
-          { backgroundColor: primaryColor }
-        ]}
-      />
+    <DashboardCard isDark={isDark}>
+      <CardHeader isDark={isDark} title="Subject performance" subtitle="Average score per subject" />
 
-      <View className="flex-row items-center justify-between mb-5 relative z-10">
-        <View>
-          <View className="flex-row items-center gap-2 mb-1">
-            <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: primaryColor }} />
-            <Text className="text-[9px] font-LexendBlack uppercase tracking-widest" style={{ color: primaryColor }}>
-              Student Grades
-            </Text>
+      {top.length > 0 ? (
+        <>
+          <View style={styles.tiles}>
+            <StatTile
+              isDark={isDark}
+              value={`${summary.avg}%`}
+              label="School average"
+              icon={<TrendingUp size={12} color={primaryColor} />}
+            />
+            <StatTile
+              isDark={isDark}
+              value={summary.best ? `${summary.best.average}%` : '—'}
+              label={summary.best ? `Best: ${summary.best.name}` : 'Best subject'}
+              color="#10b981"
+              icon={<Trophy size={12} color="#10b981" />}
+            />
           </View>
-          <Text className="text-xl font-LexendBlack text-slate-900 dark:text-white tracking-tighter uppercase italic">
-            Performance
-          </Text>
-        </View>
-        <View
-          className="p-2 rounded-xl"
-          style={{ backgroundColor: `${primaryColor}15` }}
-        >
-          <TrendingUp size={16} color={primaryColor} />
-        </View>
-      </View>
-
-      <View className="relative z-10 h-44 items-center justify-center -ml-4 mb-4">
-        {chartData ? (
-          <BarChart
-            data={chartData}
-            width={screenWidth - 48} // 24px padding on each side
-            height={170}
-            chartConfig={{
-              backgroundColor: 'transparent',
-              backgroundGradientFrom: isDark ? '#0f172a' : '#ffffff',
-              backgroundGradientFromOpacity: 0,
-              backgroundGradientTo: isDark ? '#0f172a' : '#ffffff',
-              backgroundGradientToOpacity: 0,
-              color: (opacity = 1) => `rgba(${hexToRgb(primaryColor)}, ${opacity})`,
-              labelColor: (opacity = 1) => isDark ? `rgba(148, 163, 184, ${opacity})` : `rgba(100, 116, 139, ${opacity})`,
-              strokeWidth: 2,
-              barPercentage: 0.6,
-            }}
-            style={{ paddingRight: 32 }}
-            withInnerLines={false}
-            showValuesOnTopOfBars={true}
-            fromZero
-            yAxisLabel=""
-            yAxisSuffix="%"
-          />
-        ) : (
-          <View className="items-center justify-center">
-            <View className="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-2">
-              <BookOpen size={22} color="#94a3b8" />
-            </View>
-            <Text className="font-LexendBlack text-xs text-slate-500">No performance data</Text>
-            <Text className="text-[10px] font-LexendBold text-slate-400 mt-1">Awaiting assessment inputs</Text>
+          <View style={styles.chart}>
+            <BarChart
+              data={{
+                labels: top.map((s: any) => s.name.substring(0, 4)),
+                datasets: [{ data: top.map((s: any) => s.average) }],
+              }}
+              width={screenWidth - 64} // screen gutter 16×2 + card padding 16×2
+              height={184}
+              fromZero
+              showValuesOnTopOfBars
+              withInnerLines={false}
+              yAxisLabel=""
+              yAxisSuffix="%"
+              chartConfig={{
+                backgroundGradientFrom: c.card,
+                backgroundGradientFromOpacity: 0,
+                backgroundGradientTo: c.card,
+                backgroundGradientToOpacity: 0,
+                decimalPlaces: 0,
+                barPercentage: 0.6,
+                color: (o = 1) => `rgba(${hexToRgb(primaryColor)}, ${o})`,
+                labelColor: () => c.faint,
+                propsForLabels: { fontFamily: FONT.regular, fontSize: TYPE.meta },
+              }}
+              style={{ marginLeft: -16 }}
+            />
           </View>
-        )}
-      </View>
-
-      <View className="flex-row gap-3 mb-4 relative z-10">
-        <View className="flex-1 p-3 rounded-2xl bg-slate-50/50 dark:bg-slate-800/50 border border-slate-100/50 dark:border-slate-800/50">
-          <View className="flex-row items-center gap-1.5 mb-1">
-            <Zap size={11} color="#10b981" />
-            <Text className="text-[8px] font-LexendBlack text-slate-400 uppercase tracking-widest">
-              Best Subject
-            </Text>
-          </View>
-          <Text className="text-base font-LexendBlack text-slate-900 dark:text-white leading-none">
-            {Math.round(insights.best.average)}%
-          </Text>
-          <Text className="text-[9px] font-LexendBold text-slate-500 mt-1" numberOfLines={1}>
-            {insights.best.name}
-          </Text>
-        </View>
-
-        <View className="flex-1 p-3 rounded-2xl bg-slate-50/50 dark:bg-slate-800/50 border border-slate-100/50 dark:border-slate-800/50">
-          <View className="flex-row items-center gap-1.5 mb-1">
-            <TrendingUp size={11} color={primaryColor} />
-            <Text className="text-[8px] font-LexendBlack text-slate-400 uppercase tracking-widest">
-              School Avg
-            </Text>
-          </View>
-          <Text className="text-base font-LexendBlack text-slate-900 dark:text-white leading-none">
-            {insights.avg}%
-          </Text>
-          <Text className="text-[9px] font-LexendBold text-slate-500 mt-1">
-            All subjects
-          </Text>
-        </View>
-      </View>
-
-      {isAccessDenied ? (
-        <View
-          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, backgroundColor: isDark ? 'rgba(30, 41, 59, 0.5)' : '#f8fafc', borderColor: isDark ? 'rgba(51, 65, 85, 0.5)' : '#e2e8f0', position: 'relative', zIndex: 10 }}
-        >
-          <View
-            style={{ height: 28, width: 28, borderRadius: 12, backgroundColor: isDark ? '#1e293b' : '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Lightbulb size={14} color="#64748b" />
-          </View>
-          <Text style={{ fontSize: 10, fontFamily: 'LexendBold', color: isDark ? '#94a3b8' : '#64748b', flex: 1, fontStyle: 'italic', lineHeight: 16 }} numberOfLines={2}>
-            Upgrade to Premium to unlock AI-powered insights for academic performance.
-          </Text>
-        </View>
-      ) : analysis?.insight ? (
-        <View
-          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, backgroundColor: `${primaryColor}08`, borderColor: `${primaryColor}15`, position: 'relative', zIndex: 10 }}
-        >
-          <View
-            style={{ height: 28, width: 28, borderRadius: 12, backgroundColor: isDark ? '#0f172a' : '#ffffff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2 }}
-          >
-            <Lightbulb size={14} color={primaryColor} />
-          </View>
-          <Text style={{ fontSize: 10, fontFamily: 'LexendBold', color: isDark ? '#cbd5e1' : '#475569', flex: 1, fontStyle: 'italic', lineHeight: 16 }} numberOfLines={2}>
-            "{analysis.insight}"
-          </Text>
-        </View>
-      ) : null}
-    </View>
+        </>
+      ) : (
+        <EmptyState
+          isDark={isDark}
+          icon={<BookOpen size={20} color={c.faint} />}
+          title="No grades recorded yet"
+          message="Subject averages appear once teachers publish assessment or exam scores."
+          ctaLabel="Open exams"
+          onCta={() => router.push('/(admin-tabs)/exams' as any)}
+        />
+      )}
+    </DashboardCard>
   );
 };
 
 const styles = StyleSheet.create({
-  glow: {
-    position: 'absolute',
-    right: -24,
-    top: -24,
-    height: 120,
-    width: 120,
-    borderRadius: 60,
-    opacity: 0.1,
-  }
+  skeleton: { marginHorizontal: 0, marginBottom: 24, borderRadius: 24 },
+  tiles: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  chart: { alignItems: 'center', overflow: 'hidden' },
 });

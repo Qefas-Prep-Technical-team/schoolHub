@@ -12,7 +12,7 @@ export interface InputProps extends TextInputProps {
   containerClassName?: string;
 }
 
-export const Input = forwardRef<TextInput, InputProps>(
+export const Input = forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(
   ({ className, label, error, icon: Icon, rightIcon: RightIcon, onRightIconPress, containerClassName, ...props }, ref) => {
     return (
       <View className={cn("flex-col gap-1.5", containerClassName)}>

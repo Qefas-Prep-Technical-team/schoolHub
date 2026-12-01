@@ -61,7 +61,7 @@ export const QuickActions = () => {
       icon: Settings,
       gradientColors: isDark ? (['#0f172a', '#1e293b'] as const) : (['#e2e8f0', '#cbd5e1'] as const),
       accent: '#64748b',
-      route: '/(admin-tabs)/settings',
+      route: '/admin-settings',
     },
     {
       label: 'More',

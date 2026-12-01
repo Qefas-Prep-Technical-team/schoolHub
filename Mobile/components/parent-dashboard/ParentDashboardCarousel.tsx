@@ -17,7 +17,7 @@ export const ParentDashboardCarousel = ({ childrenData, isLoading, onChildChange
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const { width } = useWindowDimensions();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
 

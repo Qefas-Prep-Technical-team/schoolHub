@@ -13,9 +13,9 @@ export default function AdminTabLayout() {
         headerShown: false,
         tabBarShowLabel: false,
         tabBarStyle: {
-          backgroundColor: isDark ? '#0f172a' : '#ffffff',
+          backgroundColor: isDark ? '#111A2E' : '#ffffff',
           borderTopWidth: 1,
-          borderTopColor: isDark ? '#1e293b' : '#f1f5f9',
+          borderTopColor: isDark ? '#1E2A44' : '#EEF2F8',
           elevation: isDark ? 0 : 10,
           shadowColor: '#000',
           shadowOffset: { width: 0, height: -4 },
@@ -25,8 +25,8 @@ export default function AdminTabLayout() {
           paddingBottom: Platform.OS === 'ios' ? 28 : 12,
           paddingTop: 12,
         },
-        tabBarActiveTintColor: isDark ? '#818cf8' : '#4f46e5',
-        tabBarInactiveTintColor: isDark ? '#475569' : '#94a3b8',
+        tabBarActiveTintColor: isDark ? '#60A5FA' : '#2563EB',
+        tabBarInactiveTintColor: isDark ? '#64748B' : '#94A3B8',
       }}>
 
       <Tabs.Screen
@@ -40,7 +40,7 @@ export default function AdminTabLayout() {
                 <View style={{
                   width: 4, height: 4,
                   borderRadius: 2,
-                  backgroundColor: isDark ? '#818cf8' : '#4f46e5',
+                  backgroundColor: isDark ? '#60A5FA' : '#2563EB',
                   marginTop: 4,
                 }} />
               )}
@@ -60,7 +60,7 @@ export default function AdminTabLayout() {
                 <View style={{
                   width: 4, height: 4,
                   borderRadius: 2,
-                  backgroundColor: isDark ? '#818cf8' : '#4f46e5',
+                  backgroundColor: isDark ? '#60A5FA' : '#2563EB',
                   marginTop: 4,
                 }} />
               )}
@@ -79,10 +79,10 @@ export default function AdminTabLayout() {
                 width: 52,
                 height: 52,
                 borderRadius: 26,
-                backgroundColor: isDark ? '#3b82f6' : '#2563eb',
+                backgroundColor: '#2563EB',
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: '#2563eb',
+                shadowColor: '#2563EB',
                 shadowOffset: { width: 0, height: 6 },
                 shadowOpacity: 0.4,
                 shadowRadius: 10,
@@ -107,7 +107,7 @@ export default function AdminTabLayout() {
                 <View style={{
                   width: 4, height: 4,
                   borderRadius: 2,
-                  backgroundColor: isDark ? '#818cf8' : '#4f46e5',
+                  backgroundColor: isDark ? '#60A5FA' : '#2563EB',
                   marginTop: 4,
                 }} />
               )}
@@ -127,7 +127,7 @@ export default function AdminTabLayout() {
                 <View style={{
                   width: 4, height: 4,
                   borderRadius: 2,
-                  backgroundColor: isDark ? '#818cf8' : '#4f46e5',
+                  backgroundColor: isDark ? '#60A5FA' : '#2563EB',
                   marginTop: 4,
                 }} />
               )}

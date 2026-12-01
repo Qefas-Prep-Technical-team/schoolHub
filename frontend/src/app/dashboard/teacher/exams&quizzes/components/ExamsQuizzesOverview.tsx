@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageHeader from './PageHeader';
@@ -24,10 +24,20 @@ import CreatePaperForm from './CreatePaperForm';
 import CreateExamForm from './CreateExamForm';
 import CreateAssignmentForm from './CreateAssignmentForm';
 import { useRouter } from 'next/navigation';
+import { useTopLoader } from 'nextjs-toploader';
 import { TeacherPagination } from '../../components/TeacherPagination';
 import { toast } from 'react-toastify';
 import { HeaderTooltip } from '@/app/dashboard/teacher/components/dashboard/HeaderTooltip';
 import { TeacherAssessmentExportModal } from './TeacherAssessmentExportModal';
+import { AssessmentRedirectModal } from './AssessmentRedirectModal';
+
+interface RedirectPopupState {
+  isOpen: boolean;
+  title: string;
+  assessmentName?: string;
+  destinationLabel: string;
+  message?: string;
+}
 
 export default function ExamsQuizzesOverview() {
   const [activeTab, setActiveTab] = useState<'all' | 'exams' | 'quizzes' | 'subject-papers' | 'ca' | 'assignment'>('all');
@@ -48,9 +58,44 @@ export default function ExamsQuizzesOverview() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [redirectPopup, setRedirectPopup] = useState<RedirectPopupState>({
+    isOpen: false,
+    title: 'Assessment Created!',
+    destinationLabel: 'edit page',
+  });
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const queryClient = useQueryClient();
   const router = useRouter();
+  const topLoader = useTopLoader();
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
+  const redirectToEditPage = useCallback(
+    (
+      url: string,
+      options: Omit<RedirectPopupState, 'isOpen'>
+    ) => {
+      topLoader.start();
+      setRedirectPopup({
+        isOpen: true,
+        ...options,
+      });
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = setTimeout(() => {
+        router.push(url);
+      }, 450);
+    },
+    [router, topLoader]
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -576,58 +621,88 @@ export default function ExamsQuizzesOverview() {
           className="bg-white dark:bg-emerald-950/30 backdrop-blur-md rounded-xl sm:rounded-2xl border border-emerald-100 dark:border-emerald-800/40 shadow-xl shadow-emerald-900/5 p-4 sm:p-6"
         >
           {/* Tabs Strategy */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-5 pb-4 sm:pb-5 border-b border-emerald-100/60 dark:border-emerald-800/30">
-            {/* Scrollable Category Tabs */}
-            <div className="relative w-full md:w-auto overflow-hidden">
-              <div className="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-emerald-50/80 dark:bg-emerald-950/40 rounded-xl sm:rounded-2xl shadow-inner border border-emerald-100/60 dark:border-emerald-800/30 overflow-x-auto no-scrollbar scroll-smooth overscroll-x-contain">
-                <TabButton
-                  active={activeTab === 'all'}
-                  onClick={() => handleTabChange('all')}
-                  icon={LayoutGrid}
-                  label="All Assessments"
-                  count={activeTab === 'all' ? filteredData.length : undefined}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-5 pb-4 sm:pb-5 border-b border-emerald-100/60 dark:border-emerald-800/30">
+            {/* Left Group: Standalone Subject Papers Button + Assessment Category Tabs */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto min-w-0">
+              {/* Standalone Subject Papers Button (Left) */}
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => handleTabChange('subject-papers')}
+                className={`self-start sm:self-auto inline-flex items-center cursor-pointer gap-2 px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 shrink-0 whitespace-nowrap select-none border ${activeTab === 'subject-papers'
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 border-emerald-500 text-white shadow-md shadow-emerald-600/20'
+                  : 'bg-white dark:bg-slate-900/80 border-emerald-200 dark:border-emerald-800/60 text-slate-700 dark:text-slate-200 hover:border-emerald-400 dark:hover:border-emerald-600 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/60 shadow-xs'
+                  }`}
+              >
+                <Sparkles
+                  size={15}
+                  className={
+                    activeTab === 'subject-papers'
+                      ? 'text-white shrink-0'
+                      : 'text-emerald-600 dark:text-emerald-400 shrink-0'
+                  }
+                  strokeWidth={2.5}
                 />
-                <TabButton
-                  active={activeTab === 'exams'}
-                  onClick={() => handleTabChange('exams')}
-                  icon={Trophy}
-                  label="Exams"
-                  count={activeTab === 'exams' ? filteredData.length : undefined}
-                />
-                <TabButton
-                  active={activeTab === 'quizzes'}
-                  onClick={() => handleTabChange('quizzes')}
-                  icon={ClipboardList}
-                  label="Quizzes"
-                  count={activeTab === 'quizzes' ? filteredData.length : undefined}
-                />
-                <TabButton
-                  active={activeTab === 'subject-papers'}
-                  onClick={() => handleTabChange('subject-papers')}
-                  icon={Sparkles}
-                  label="Subject Papers"
-                  count={activeTab === 'subject-papers' ? filteredData.length : undefined}
-                />
-                <TabButton
-                  active={activeTab === 'ca'}
-                  onClick={() => handleTabChange('ca')}
-                  icon={FileText}
-                  label="CA"
-                  count={activeTab === 'ca' ? filteredData.length : undefined}
-                />
-                <TabButton
-                  active={activeTab === 'assignment'}
-                  onClick={() => handleTabChange('assignment')}
-                  icon={BookOpen}
-                  label="Assignments"
-                  count={activeTab === 'assignment' ? filteredData.length : undefined}
-                />
+                <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider">
+                  Subject Papers
+                </span>
+                {activeTab === 'subject-papers' && (
+                  <span className="px-1.5 py-0.5 text-[9px] font-black rounded-md bg-white/20 text-white">
+                    {filteredData.length}
+                  </span>
+                )}
+              </motion.button>
+
+              <div
+                aria-hidden="true"
+                className="hidden sm:block h-7 w-px bg-emerald-200/80 dark:bg-emerald-800/50 shrink-0"
+              />
+
+              {/* Scrollable Category Tabs */}
+              <div className="relative w-full sm:w-auto overflow-hidden">
+                <div className="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-emerald-50/80 dark:bg-emerald-950/40 rounded-xl sm:rounded-2xl shadow-inner border border-emerald-100/60 dark:border-emerald-800/30 overflow-x-auto no-scrollbar scroll-smooth overscroll-x-contain">
+                  <TabButton
+                    active={activeTab === 'all'}
+                    onClick={() => handleTabChange('all')}
+                    icon={LayoutGrid}
+                    label="All Assessments"
+                    count={activeTab === 'all' ? filteredData.length : undefined}
+                  />
+                  <TabButton
+                    active={activeTab === 'exams'}
+                    onClick={() => handleTabChange('exams')}
+                    icon={Trophy}
+                    label="Exams"
+                    count={activeTab === 'exams' ? filteredData.length : undefined}
+                  />
+                  <TabButton
+                    active={activeTab === 'quizzes'}
+                    onClick={() => handleTabChange('quizzes')}
+                    icon={ClipboardList}
+                    label="Quizzes"
+                    count={activeTab === 'quizzes' ? filteredData.length : undefined}
+                  />
+                  <TabButton
+                    active={activeTab === 'ca'}
+                    onClick={() => handleTabChange('ca')}
+                    icon={FileText}
+                    label="CA"
+                    count={activeTab === 'ca' ? filteredData.length : undefined}
+                  />
+                  <TabButton
+                    active={activeTab === 'assignment'}
+                    onClick={() => handleTabChange('assignment')}
+                    icon={BookOpen}
+                    label="Assignments"
+                    count={activeTab === 'assignment' ? filteredData.length : undefined}
+                  />
+                </div>
               </div>
             </div>
 
             {/* View Mode Switcher Row */}
-            <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto pt-1 md:pt-0">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 md:hidden">
+            <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto pt-1 lg:pt-0">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 lg:hidden">
                 Display Layout
               </span>
               <div className="flex items-center gap-2">
@@ -741,9 +816,18 @@ export default function ExamsQuizzesOverview() {
           </DialogHeader>
           <div className="pt-2">
             <CreatePaperForm
-              onSuccess={(paperId) => {
-                router.push(`/dashboard/teacher/exams&quizzes/add-question?paperId=${paperId}`);
+              onSuccess={(paperId, title) => {
                 setIsAddPaperModalOpen(false);
+                redirectToEditPage(
+                  `/dashboard/teacher/exams&quizzes/add-question?paperId=${paperId}`,
+                  {
+                    title: 'Subject Paper Created!',
+                    assessmentName: title,
+                    destinationLabel: 'question edit page',
+                    message:
+                      'Redirecting you to the edit page so you can start adding questions...',
+                  }
+                );
               }}
             />
           </div>
@@ -765,13 +849,24 @@ export default function ExamsQuizzesOverview() {
           </DialogHeader>
           <CreateExamForm
             category={createCategory}
-            onSuccess={(id, paperId) => {
+            onSuccess={(id, paperId, title) => {
               setIsExamModalOpen(false);
-              if (paperId) {
-                router.push(`/dashboard/teacher/exams&quizzes/papers/${paperId}`);
-              } else {
-                router.push(`/dashboard/teacher/exams&quizzes/${id}/papers`);
-              }
+              const categoryLabel =
+                createCategory === 'EXAM'
+                  ? 'Exam'
+                  : createCategory === 'CA'
+                    ? 'Continuous Assessment'
+                    : 'Quiz';
+              const targetUrl = paperId
+                ? `/dashboard/teacher/exams&quizzes/papers/${paperId}`
+                : `/dashboard/teacher/exams&quizzes/${id}/papers`;
+              redirectToEditPage(targetUrl, {
+                title: `${categoryLabel} Created!`,
+                assessmentName: title,
+                destinationLabel: 'edit page',
+                message:
+                  'Redirecting you to the edit page to add questions and configure settings...',
+              });
             }}
           />
         </DialogContent>
@@ -787,13 +882,28 @@ export default function ExamsQuizzesOverview() {
             </DialogTitle>
           </DialogHeader>
           <CreateAssignmentForm
-            onSuccess={(id: string) => {
+            onSuccess={(id: string, title?: string) => {
               setIsAssignmentModalOpen(false);
-              router.push(`/dashboard/teacher/assignments/${id}?edit=true`);
+              redirectToEditPage(`/dashboard/teacher/assignments/${id}?edit=true`, {
+                title: 'Assignment Created!',
+                assessmentName: title,
+                destinationLabel: 'assignment edit page',
+                message:
+                  'Redirecting you to the edit page to finalize instructions and tasks...',
+              });
             }}
           />
         </DialogContent>
       </Dialog>
+
+      {/* Redirecting Popup Overlay */}
+      <AssessmentRedirectModal
+        isOpen={redirectPopup.isOpen}
+        title={redirectPopup.title}
+        assessmentName={redirectPopup.assessmentName}
+        destinationLabel={redirectPopup.destinationLabel}
+        message={redirectPopup.message}
+      />
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!examToDelete} onOpenChange={(open) => !open && setExamToDelete(null)}>

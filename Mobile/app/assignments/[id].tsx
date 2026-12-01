@@ -108,7 +108,7 @@ export default function AssignmentDetailsScreen() {
       }));
       
       submitAssignmentMutation.mutate({
-        id: assignmentId,
+        id: assignmentId ?? '',
         data: {
           answers: formattedAnswers,
           isDraft: true,
@@ -136,7 +136,7 @@ export default function AssignmentDetailsScreen() {
     }));
 
     submitAssignmentMutation.mutate({
-      id: assignmentId,
+      id: assignmentId ?? '',
       data: {
         answers: formattedAnswers,
         isDraft: false,

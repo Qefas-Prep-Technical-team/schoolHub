@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParentDashboard } from '@/lib/api/hooks/useParentDashboard';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl, InteractionManager, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { runAfterInteractions } from '@/lib/utils/afterInteractions';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Bell } from 'lucide-react-native';
@@ -64,12 +65,11 @@ export default function ParentHomeScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!isConnected) return;
-      const task = InteractionManager.runAfterInteractions(() => {
+      return runAfterInteractions(() => {
         refetchChildren();
         refetchDashboard();
         refetchUnread();
       });
-      return () => task.cancel();
     }, [isConnected, refetchChildren, refetchDashboard, refetchUnread])
   );
 

@@ -35,7 +35,7 @@ type ExamFormValues = z.infer<typeof examSchema>;
 
 interface CreateExamFormProps {
   category: 'EXAM' | 'QUIZ' | 'CA';
-  onSuccess?: (examId: string, paperId?: string) => void;
+  onSuccess?: (examId: string, paperId?: string, title?: string) => void;
 }
 
 export default function CreateExamForm({ category, onSuccess }: CreateExamFormProps) {
@@ -139,13 +139,13 @@ export default function CreateExamForm({ category, onSuccess }: CreateExamFormPr
         );
       }
 
-      return { exam, paper };
+      return { exam, paper, title: data.title };
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: { exam: { id: string; title?: string }; paper: { id?: string } | null; title: string }) => {
       toast.success(`${category} created successfully!`);
       queryClient.invalidateQueries({ queryKey: ['teacher-exams'] });
       if (onSuccess) {
-        onSuccess(data.exam.id, data.paper?.id);
+        onSuccess(data.exam.id, data.paper?.id, data.title || data.exam.title);
       }
     },
     onError: (error: any) => {

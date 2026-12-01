@@ -29,7 +29,7 @@ const paperSchema = z.object({
 type PaperFormValues = z.infer<typeof paperSchema>;
 
 interface CreatePaperFormProps {
-    onSuccess?: (paperId: string) => void;
+    onSuccess?: (paperId: string, title?: string) => void;
 }
 
 export default function CreatePaperForm({ onSuccess }: CreatePaperFormProps) {
@@ -64,12 +64,12 @@ export default function CreatePaperForm({ onSuccess }: CreatePaperFormProps) {
         schoolId: selectedSchoolId,
         teacherId: user?.id 
       }),
-    onSuccess: (response: any) => {
+    onSuccess: (response: { id?: string; title?: string } | null, variables: PaperFormValues) => {
       // console.log("DEBUG: [CreatePaperForm] Response received:", response);
       toast.success("Subject paper created successfully!");
       queryClient.invalidateQueries({ queryKey: ["teacher-exams"] });
       if (response?.id) {
-        onSuccess?.(response.id);
+        onSuccess?.(response.id, variables.title || response.title);
       } else {
         console.error("DEBUG: [CreatePaperForm] No paper ID found in response");
       }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Platform, ActivityIndicator, Image, Modal, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, ActivityIndicator, Image } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -15,6 +15,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useColorScheme } from 'nativewind';
+import { LegalDocumentModal, type LegalDocumentKind } from '@/components/legal/LegalDocumentModal';
+import { SocialAuthRow } from '@/components/auth/SocialAuthRow';
+import { toAppRole } from '@/lib/theme/roleTheme';
 
 const getIllustration = (role: string) => {
   switch (role) {
@@ -80,8 +83,7 @@ export default function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [showTerms, setShowTerms] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDocumentKind | null>(null);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -229,9 +231,9 @@ export default function SignupScreen() {
             <View className="flex-row items-center justify-between mb-6">
               <TouchableOpacity 
                 onPress={() => router.back()}
-                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-900 items-center justify-center"
+                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 border border-transparent dark:border-slate-700 items-center justify-center"
               >
-                <ArrowLeft size={20} className="text-slate-900 dark:text-white" />
+                <ArrowLeft size={20} color={isDark ? "#ffffff" : "#0f172a"} />
               </TouchableOpacity>
             </View>
 
@@ -387,14 +389,14 @@ export default function SignupScreen() {
                         I agree to the{' '}
                         <Text 
                           className="font-lexend-bold text-primary"
-                          onPress={() => setShowTerms(true)}
+                          onPress={() => setLegalDoc('terms')}
                         >
                           Terms of Service
                         </Text>
                         {' '}and{' '}
                         <Text 
                           className="font-lexend-bold text-primary"
-                          onPress={() => setShowPrivacy(true)}
+                          onPress={() => setLegalDoc('privacy')}
                         >
                           Privacy Policy
                         </Text>
@@ -410,7 +412,7 @@ export default function SignupScreen() {
               />
 
               <TouchableOpacity
-                onPress={handleSubmit(onSubmit)}
+                onPress={() => handleSubmit(onSubmit)()}
                 disabled={isLoading}
                 activeOpacity={0.85}
                 style={{ marginTop: 24, borderRadius: 16, overflow: 'hidden', opacity: isLoading ? 0.7 : 1 }}
@@ -430,7 +432,11 @@ export default function SignupScreen() {
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
-              
+
+              <View style={{ marginTop: 24 }}>
+                <SocialAuthRow role={toAppRole(role) ?? 'student'} mode="signup" />
+              </View>
+
               <View className="flex-row justify-center mt-6">
                 <Text className="font-lexend text-slate-500 dark:text-slate-400">Already have an account? </Text>
                 <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
@@ -442,64 +448,7 @@ export default function SignupScreen() {
           </View>
       </KeyboardAwareScrollView>
 
-      <Modal visible={showTerms} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowTerms(false)}>
-        <SafeAreaView className="flex-1 bg-white dark:bg-slate-950">
-          <View className="flex-row justify-between items-center px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-            <Text className="font-lexend-bold text-xl text-slate-900 dark:text-white">Terms of Service</Text>
-            <TouchableOpacity onPress={() => setShowTerms(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full">
-              <Text className="font-lexend-bold text-slate-500">Close</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView className="flex-1 p-6">
-            <Text className="font-lexend-bold text-lg mb-2 text-slate-900 dark:text-white">Last Updated: May 9, 2026</Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              By using Qefas Hub, you agree to provide accurate information and use the platform for educational purposes only.
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              Unauthorized use, data scraping, or any attempt to compromise the security of the platform is strictly prohibited.
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              Users are responsible for maintaining the confidentiality of their account and password. You agree to accept responsibility for all activities that occur under your account.
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              We reserve the right to terminate accounts that violate these terms or engage in behavior harmful to other users or the platform.
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
-              Qefas Hub is provided "as is" without any warranties of any kind, either express or implied.
-            </Text>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-
-      <Modal visible={showPrivacy} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowPrivacy(false)}>
-        <SafeAreaView className="flex-1 bg-white dark:bg-slate-950">
-          <View className="flex-row justify-between items-center px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-            <Text className="font-lexend-bold text-xl text-slate-900 dark:text-white">Privacy Policy</Text>
-            <TouchableOpacity onPress={() => setShowPrivacy(false)} className="p-2 bg-slate-100 dark:bg-slate-800 rounded-full">
-              <Text className="font-lexend-bold text-slate-500">Close</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView className="flex-1 p-6">
-            <Text className="font-lexend-bold text-lg mb-2 text-slate-900 dark:text-white">Last Updated: May 9, 2026</Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              Your privacy is important to us. We collect minimal data required for your educational experience, including your name, email, and school progress.
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              We do not sell your data to third parties. All data is encrypted and stored securely on our servers.
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
-              We use your information to:
-            </Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 ml-4 mb-1">- Provide and maintain our Service</Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 ml-4 mb-1">- Notify you about changes to our Service</Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 ml-4 mb-1">- Provide customer support</Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 ml-4 mb-4">- Gather analysis or valuable information so that we can improve our Service</Text>
-            <Text className="font-lexend text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
-              By using Qefas Hub, you consent to our data collection practices as outlined in this policy.
-            </Text>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+      <LegalDocumentModal document={legalDoc} onClose={() => setLegalDoc(null)} />
       </SafeAreaView>
     </LinearGradient>
   );

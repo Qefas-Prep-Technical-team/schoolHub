@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Switch, Image, Modal, TextInput, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Settings, User, SunMoon, ShieldAlert, ChevronRight, School, Bell, Lock, Smartphone, Monitor, Eye, EyeOff } from 'lucide-react-native';
+import { Settings, User, SunMoon, ShieldAlert, ChevronRight, ChevronLeft, School, Bell, Lock, Smartphone, Monitor, Eye, EyeOff } from 'lucide-react-native';
 import { useColorScheme, useThemeControls } from '@/hooks/use-color-scheme';
 import { LogoutButton } from '../../components/ui/LogoutButton';
 import { showSuccessToast, showErrorToast } from '@/lib/utils/toast';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useUpdatePassword, useDeviceSessions, useRevokeSession } from '@/lib/api/hooks/useStudent';
 import { LogOut } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +25,10 @@ export default function AdminSettingsScreen() {
       return res.data.data;
     }
   });
+
+  const router = useRouter();
+  // Also mounted as the root-stack route /admin-settings (see app/admin-settings.tsx) — show a back button there
+  const isStackScreen = usePathname() === '/admin-settings';
 
   const params = useLocalSearchParams();
   const [activeTab, setActiveTab] = useState<Tab>((params.tab as Tab) || 'general');
@@ -79,6 +83,15 @@ export default function AdminSettingsScreen() {
 
         {/* Header */}
         <View style={styles.header}>
+          {isStackScreen && (
+            <TouchableOpacity
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(admin-tabs)'))}
+              style={[styles.backBtn, { backgroundColor: isDark ? '#0f172a' : '#ffffff', borderColor: isDark ? '#1e293b' : '#e2e8f0' }]}
+              hitSlop={8}
+            >
+              <ChevronLeft size={22} color={isDark ? '#ffffff' : '#0f172a'} />
+            </TouchableOpacity>
+          )}
           <Text style={[styles.title, { color: isDark ? '#ffffff' : '#0f172a' }]}>
             Settings
           </Text>
@@ -208,7 +221,7 @@ export default function AdminSettingsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.profileName, { color: isDark ? '#fff' : '#0f172a' }]}>{user?.name || 'System Admin'}</Text>
-                    <Text style={[styles.rowSub, { color: isDark ? '#94a3b8' : '#64748b' }]}>{user?.email || 'admin@schoolhub.edu'}</Text>
+                    <Text style={[styles.rowSub, { color: isDark ? '#94a3b8' : '#64748b' }]}>{user?.email || 'admin@qefashub.com'}</Text>
                     <View style={[styles.badge, { backgroundColor: isDark ? '#1e1b4b' : '#e0e7ff', borderColor: isDark ? '#3730a3' : '#c7d2fe' }]}>
                       <Text style={[styles.badgeText, { color: isDark ? '#818cf8' : '#4338ca' }]}>{(user?.role || 'SUPER ADMIN').toUpperCase()}</Text>
                     </View>
@@ -366,6 +379,7 @@ export default function AdminSettingsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8, marginTop: 8 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   title: { fontSize: 30, fontFamily: 'LexendBold', letterSpacing: -0.5 },
   subtitle: { fontSize: 14, fontFamily: 'Lexend', marginTop: 4 },
   tabBarWrapper: { paddingHorizontal: 24, marginBottom: 24, height: 48 },

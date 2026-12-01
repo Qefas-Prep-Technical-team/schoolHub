@@ -1,9 +1,27 @@
 'use client';
 
-import { useTheme } from 'next-themes';
-import NextTopLoader from 'nextjs-toploader';
+import { Suspense, useEffect, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import NextTopLoader, { useTopLoader } from 'nextjs-toploader';
 
 import { useAuthStore } from '@/app/(auth)/login/services/auth-store';
+
+function TopLoaderRouteReset() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const topLoader = useTopLoader();
+  const topLoaderRef = useRef(topLoader);
+  topLoaderRef.current = topLoader;
+
+  const searchKey = searchParams?.toString() ?? '';
+
+  // Guarantee the top loader completes cleanly once a route transition finishes
+  useEffect(() => {
+    topLoaderRef.current.done();
+  }, [pathname, searchKey]);
+
+  return null;
+}
 
 export function ThemedTopLoader() {
   const { userType } = useAuthStore();
@@ -24,12 +42,20 @@ export function ThemedTopLoader() {
     }
   };
 
+  const color = getLoaderColor();
+
   return (
-    <NextTopLoader
-      color={getLoaderColor()}
-      height={4}
-      showSpinner={false}
-      shadow={`0 0 10px ${getLoaderColor()}, 0 0 5px ${getLoaderColor()}`}
-    />
+    <>
+      <NextTopLoader
+        color={color}
+        height={4}
+        showSpinner={false}
+        zIndex={10000}
+        shadow={`0 0 10px ${color}, 0 0 5px ${color}`}
+      />
+      <Suspense fallback={null}>
+        <TopLoaderRouteReset />
+      </Suspense>
+    </>
   );
 }

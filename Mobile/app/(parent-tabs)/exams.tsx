@@ -419,7 +419,7 @@ export default function ParentExamsScreen() {
             <View className="py-6 items-center">
               <ActivityIndicator size="small" color="#4f46e5" />
             </View>
-          ) : null
+          ) : undefined
         }
       />
 

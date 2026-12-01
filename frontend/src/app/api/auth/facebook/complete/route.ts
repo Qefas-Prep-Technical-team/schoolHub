@@ -60,6 +60,8 @@ export async function POST(request: NextRequest) {
       email,
       name: pending.name || email.split("@")[0],
       userRole: mappedRole,
+    }, {
+      headers: { "x-internal-auth": process.env.INTERNAL_AUTH_SECRET || "" },
     });
 
     if (!res.data.success) {

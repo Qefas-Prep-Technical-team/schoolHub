@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Platform, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { getUserRole, setTokens, getAccessToken, setUserRole } from '../../lib/auth/secure-store';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { getUserRole, getAccessToken, setUserRole } from '../../lib/auth/secure-store';
 import { apiClient } from '../../lib/api/client';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
-import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react-native';
+import { Mail, Lock, Eye, EyeOff, ArrowLeft, AlertTriangle, ShieldAlert, X, ArrowRight } from 'lucide-react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { showErrorToast } from '@/lib/utils/toast';
 import { LoadingOverlay } from '../../components/ui/loading-overlay';
@@ -15,6 +15,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useColorScheme } from 'nativewind';
+import { completeSignIn, displayName, readAuthPayload } from '@/lib/auth/session';
+import { getRoleTheme, toAppRole, type AppRole } from '@/lib/theme/roleTheme';
+import { requestDeviceLocationPermission } from '@/lib/utils/deviceLocation';
+import { LegalDocumentModal, type LegalDocumentKind } from '@/components/legal/LegalDocumentModal';
+import { SocialAuthRow } from '@/components/auth/SocialAuthRow';
 
 const illustrationConfig: Record<string, any> = {
   student: require('../../assets/login/student.png'),
@@ -23,10 +28,23 @@ const illustrationConfig: Record<string, any> = {
   admin: require('../../assets/login/admin.png'),
 };
 
+// Same rules as the web login (frontend/src/app/(auth)/login/services/auth-schema.ts)
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email').min(1, 'Email is required'),
-  password: z.string().min(1, 'Password is required'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, 'Email is required')
+    .email('Please enter a valid email address'),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .min(8, 'Password must be at least 8 characters')
+    .max(72, 'Password must be less than 72 characters')
+    .regex(/^\S+$/, 'Password must not contain spaces'),
 });
+
+type WrongPortal = { message: string; detectedRole: string; targetRole: AppRole | null };
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
@@ -35,6 +53,10 @@ export default function LoginScreen() {
   const [role, setRole] = useState<string>('student');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [wrongPortal, setWrongPortal] = useState<WrongPortal | null>(null);
+  const [legalDoc, setLegalDoc] = useState<LegalDocumentKind | null>(null);
+  const params = useLocalSearchParams<{ session?: string }>();
+  const [sessionExpired, setSessionExpired] = useState(params.session === 'expired');
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -68,108 +90,110 @@ export default function LoginScreen() {
     },
   });
 
-  const attemptLogin = async (data: LoginFormData): Promise<boolean> => {
-    try {
-      console.log('[Login] Attempting login with:', { email: data.email, role });
-      const response = await apiClient.post('/auth/login', {
-        email: data.email,
-        password: data.password,
-        userType: role.toUpperCase(),
+  type LoginOutcome = 'signed-in' | '2fa' | 'failed';
+
+  const attemptLogin = async (data: LoginFormData): Promise<LoginOutcome> => {
+    const response = await apiClient.post('/auth/login', {
+      email: data.email,
+      password: data.password,
+      userType: role.toUpperCase(),
+    });
+    const payload = readAuthPayload(response.data);
+
+    // 2FA enabled: continue on the code screen (web: TwoFactorForm)
+    if (payload.require2FA && payload.tempToken) {
+      router.push({
+        pathname: '/(auth)/two-factor',
+        params: { tempToken: payload.tempToken, role, email: data.email },
       });
-
-      console.log('[Login] Received response from backend:', Object.keys(response.data || {}));
-      
-      const accessToken = response.data?.data?.accessToken || response.data?.accessToken;
-      const refreshToken = response.data?.data?.refreshToken || response.data?.refreshToken;
-
-      console.log('[Login] Extracted tokens:', { hasAccess: !!accessToken, hasRefresh: !!refreshToken });
-
-      if (accessToken) {
-        await setTokens(accessToken, refreshToken || '');
-        await setUserRole(role.toLowerCase());
-        console.log('[Login] Tokens saved to SecureStore');
-        return true; // Login succeeded
-      } else {
-        console.error('[Login] No token received. Full response data:', response.data);
-        showErrorToast({ title: 'Login Failed', message: 'Invalid credentials or no token received.' });
-        // Optionally alert the user directly
-        return false;
-      }
-    } catch (err: any) {
-      console.error('[Login] Exception in attemptLogin:', err?.message || err);
-      throw err;
+      return '2fa';
     }
+
+    if (!payload.accessToken) {
+      showErrorToast({ title: 'Login Failed', message: 'Invalid credentials or no token received.' });
+      return 'failed';
+    }
+
+    const actualRole = payload.userRole || role;
+    await completeSignIn({
+      accessToken: payload.accessToken,
+      refreshToken: payload.refreshToken,
+      role: actualRole,
+      name: displayName(payload.user, data.email),
+      // Same rule as the web: admins without a plan go to plan selection
+      needsPlan: toAppRole(actualRole) === 'admin' && !payload.user?.plan,
+    });
+    return 'signed-in';
   };
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
-    let loginSuccess = false;
+    setWrongPortal(null);
+    setSessionExpired(false);
+
+    // Ask for location before signing in, like the web (never blocks login)
+    await requestDeviceLocationPermission();
 
     try {
-      loginSuccess = await attemptLogin(data);
-    } catch (firstError: any) {
-      // If it's a network error (no response received), retry once after a brief delay.
-      const isNetworkError = !firstError.response && !!firstError.request;
-
-      if (isNetworkError) {
-        console.warn('[Login] Network error on first attempt, retrying in 2s...');
-        try {
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          loginSuccess = await attemptLogin(data);
-        } catch (retryError: any) {
-          console.log('[Login] Retry also failed:', retryError?.message);
-          firstError = retryError; // Use the retry error for display
-        }
-      }
-
-      // If we didn't succeed, handle the error details
-      if (!loginSuccess) {
-        const error = firstError;
-        const responseData = error.response?.data || {};
-
-        let errorMessage: string;
-        if (error.response) {
-          errorMessage = error.response.data?.message || 'Login failed';
-        } else if (error.request) {
-          errorMessage = 'Network error — could not reach the server. Please check your connection and try again.';
+      try {
+        await attemptLogin(data);
+      } catch (firstError: any) {
+        // Network error (no response): retry once after a brief delay
+        if (!firstError.response && firstError.request) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          await attemptLogin(data);
         } else {
-          errorMessage = error.message || 'An unexpected error occurred.';
+          throw firstError;
         }
-
-        console.log('[Login] Final error:', errorMessage);
-
-        const requiresVerification = responseData.requiresVerification;
-        const preAuthToken = responseData.preAuthToken;
-
-        if (
-          error.response?.status === 403 &&
-          (requiresVerification || errorMessage.toLowerCase().includes('verified') || errorMessage.toLowerCase().includes('verification'))
-        ) {
-          router.replace({
-            pathname: '/(auth)/verification',
-            params: {
-              email: data.email,
-              userType: role.toUpperCase(),
-              requestCode: 'true',
-              preAuthToken: preAuthToken || '',
-            }
-          });
-          setIsLoading(false);
-          return;
-        }
-
-        showErrorToast({ title: 'Login Failed', message: errorMessage });
       }
+    } catch (error: any) {
+      const responseData = error.response?.data || {};
+      const errorMessage: string = error.response
+        ? responseData.message || 'Login failed'
+        : error.request
+          ? 'Network error — could not reach the server. Please check your connection and try again.'
+          : error.message || 'An unexpected error occurred.';
+
+      // Unverified email / unrecognised device → verification screen
+      if (
+        error.response?.status === 403 &&
+        (responseData.requiresVerification || /verif/i.test(errorMessage))
+      ) {
+        const preAuthToken = responseData.preAuthToken || '';
+        router.push({
+          pathname: '/(auth)/verification',
+          params: {
+            email: data.email,
+            userType: role.toUpperCase(),
+            requestCode: 'true',
+            reason: preAuthToken ? 'device' : 'email',
+            preAuthToken,
+          },
+        });
+        return;
+      }
+
+      // Signed in through the wrong portal → show the switch-portal alert
+      if (responseData.code === 'WRONG_PORTAL' || /correct portal/i.test(errorMessage)) {
+        setWrongPortal({
+          message: errorMessage,
+          detectedRole: responseData.detectedRole || '',
+          targetRole: toAppRole(responseData.detectedRole),
+        });
+      }
+
+      showErrorToast({ title: 'Login Failed', message: errorMessage });
     } finally {
       setIsLoading(false);
-      // Route after loading state resolves to prevent any concurrent state/nav errors
-      if (loginSuccess) {
-        setTimeout(() => {
-          router.replace('/');
-        }, 100);
-      }
     }
   };
+
+  const switchToPortal = async (target: AppRole) => {
+    await setUserRole(target);
+    setRole(target);
+    setWrongPortal(null);
+  };
+
 
   const getRoleTitle = () => {
     switch (role) {
@@ -242,9 +266,9 @@ export default function LoginScreen() {
             <View className="flex-row items-center justify-between mb-8">
               <TouchableOpacity
                 onPress={() => router.back()}
-                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-900 items-center justify-center"
+                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 border border-transparent dark:border-slate-700 items-center justify-center"
               >
-                <ArrowLeft size={20} className="text-slate-900 dark:text-white" />
+                <ArrowLeft size={20} color={isDark ? "#ffffff" : "#0f172a"} />
               </TouchableOpacity>
             </View>
 
@@ -266,6 +290,77 @@ export default function LoginScreen() {
             </View>
 
 
+
+            {sessionExpired && (
+              <View
+                style={{
+                  flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, marginBottom: 20, borderWidth: 1,
+                  backgroundColor: isDark ? 'rgba(120,53,15,0.25)' : '#fffbeb',
+                  borderColor: isDark ? 'rgba(180,83,9,0.5)' : '#fde68a',
+                }}
+              >
+                <ShieldAlert size={20} color="#f59e0b" style={{ marginTop: 2 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: 'LexendBold', fontSize: 14, color: isDark ? '#fcd34d' : '#92400e', marginBottom: 2 }}>
+                    Your session has expired
+                  </Text>
+                  <Text style={{ fontFamily: 'Lexend', fontSize: 13, lineHeight: 19, color: isDark ? '#fcd34d' : '#92400e', opacity: 0.85 }}>
+                    For your security, you were signed out after a period of inactivity. Please sign in again to continue.
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {wrongPortal && (
+              <View
+                style={{
+                  padding: 16, borderRadius: 16, marginBottom: 20, borderWidth: 1,
+                  backgroundColor: isDark ? 'rgba(120,53,15,0.25)' : '#fffbeb',
+                  borderColor: isDark ? 'rgba(180,83,9,0.6)' : '#fcd34d',
+                }}
+              >
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(245,158,11,0.15)' }}>
+                    <AlertTriangle size={20} color="#f59e0b" />
+                  </View>
+                  <View style={{ flex: 1, paddingRight: 20 }}>
+                    <Text style={{ fontFamily: 'LexendBlack', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: isDark ? '#fcd34d' : '#92400e', marginBottom: 4 }}>
+                      Wrong Portal Detected
+                    </Text>
+                    <Text style={{ fontFamily: 'Lexend', fontSize: 13, lineHeight: 19, color: isDark ? '#e2e8f0' : '#334155' }}>
+                      {wrongPortal.detectedRole ? (
+                        <>
+                          This account is registered as a{' '}
+                          <Text style={{ fontFamily: 'LexendBold' }}>{wrongPortal.detectedRole}</Text>, but you are attempting to log in
+                          from the <Text style={{ fontFamily: 'LexendBold' }}>{getRoleTitle()}</Text>.
+                        </>
+                      ) : (
+                        wrongPortal.message
+                      )}
+                    </Text>
+                    {wrongPortal.targetRole && (
+                      <TouchableOpacity
+                        onPress={() => switchToPortal(wrongPortal.targetRole!)}
+                        activeOpacity={0.85}
+                        style={{
+                          flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, marginTop: 12,
+                          paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12,
+                          backgroundColor: getRoleTheme(wrongPortal.targetRole).primary,
+                        }}
+                      >
+                        <Text style={{ fontFamily: 'LexendBold', fontSize: 13, color: '#ffffff' }}>
+                          Go to {getRoleTheme(wrongPortal.targetRole).portalName}
+                        </Text>
+                        <ArrowRight size={14} color="#ffffff" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => setWrongPortal(null)} hitSlop={10} style={{ position: 'absolute', top: 12, right: 12 }}>
+                  <X size={16} color={isDark ? '#94a3b8' : '#64748b'} />
+                </TouchableOpacity>
+              </View>
+            )}
 
             <View className="gap-6">
               <Controller
@@ -314,7 +409,7 @@ export default function LoginScreen() {
               </View>
 
               <TouchableOpacity
-                onPress={handleSubmit(onSubmit)}
+                onPress={() => handleSubmit(onSubmit)()}
                 disabled={isLoading}
                 activeOpacity={0.85}
                 style={{ marginTop: 16, borderRadius: 16, overflow: 'hidden', opacity: isLoading ? 0.7 : 1 }}
@@ -334,10 +429,30 @@ export default function LoginScreen() {
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
+
+              <SocialAuthRow
+                role={toAppRole(role) ?? 'student'}
+                onWrongPortal={(info) =>
+                  setWrongPortal({ message: info.message, detectedRole: info.detectedRole, targetRole: toAppRole(info.detectedRole) })
+                }
+              />
+
+              <Text style={{ fontFamily: 'Lexend', fontSize: 12, lineHeight: 18, textAlign: 'center', color: isDark ? '#94a3b8' : '#64748b' }}>
+                By signing in, you agree to our{' '}
+                <Text onPress={() => setLegalDoc('terms')} style={{ fontFamily: 'LexendBold', color: getRoleLinkColor(), textDecorationLine: 'underline' }}>
+                  Terms of Service
+                </Text>{' '}
+                and{' '}
+                <Text onPress={() => setLegalDoc('privacy')} style={{ fontFamily: 'LexendBold', color: getRoleLinkColor(), textDecorationLine: 'underline' }}>
+                  Privacy Policy
+                </Text>
+                .
+              </Text>
             </View>
           </View>
         </KeyboardAwareScrollView>
       </SafeAreaView>
+      <LegalDocumentModal document={legalDoc} onClose={() => setLegalDoc(null)} />
     </LinearGradient>
   );
 }

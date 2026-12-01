@@ -1,356 +1,276 @@
-import React, { useCallback, useState } from 'react';
-import {
-  View,
-  ScrollView,
-  RefreshControl,
-  Text,
-  TouchableOpacity,
-  InteractionManager,
-  StyleSheet,
-  Pressable,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, RefreshControl, Text, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, router } from 'expo-router';
-import { useMySchoolStats, useMyPerformanceAnalysis } from '@/lib/api/hooks/useSchool';
-import { AdminHero } from '../../components/admin-dashboard/AdminHero';
-import { AdminInsights } from '../../components/admin-dashboard/AdminInsights';
-import { QuickActions } from '../../components/admin-dashboard/QuickActions';
-import { SchoolPerformance } from '../../components/admin-dashboard/SchoolPerformance';
-import { TodayAttendanceChart } from '../../components/admin-dashboard/TodayAttendanceChart';
-import { AcademicPerformanceChart } from '../../components/admin-dashboard/AcademicPerformanceChart';
-import { ExamStatus } from '../../components/admin-dashboard/ExamStatus';
-import { StaffInsights } from '../../components/admin-dashboard/StaffInsights';
-import { UsageLimitsCard } from '../../components/admin-dashboard/UsageLimitsCard';
-import { Bell, Search, Wifi, WifiOff } from 'lucide-react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { Bell, Search, WifiOff } from 'lucide-react-native';
+
+import { runAfterInteractions } from '@/lib/utils/afterInteractions';
+import {
+  useActiveSchoolId,
+  useAiInsightsAccess,
+  useMySchoolStats,
+  useMyPerformanceAnalysis,
+  useSchoolProfile,
+  useSchoolSettings,
+  useSessions,
+  useWeeklyAttendance,
+} from '@/lib/api/hooks/useSchool';
+import { useUnreadCount } from '@/lib/api/hooks/useNotifications';
+import { useAuthUser } from '@/lib/api/hooks/useAuth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useNetwork } from '@/hooks/use-network';
-import { useAuthUser } from '@/lib/api/hooks/useAuth';
+import {
+  pickActiveSession,
+  resolveCurrentSession,
+  resolveCurrentTerm,
+  timeOfDayGreeting,
+} from '@/lib/utils/academicTerm';
 
+import { palette, softShadow, ACCENT, TYPE, FONT } from '@/components/admin-dashboard/home/DashboardCard';
+import { AdminHeroCard } from '@/components/admin-dashboard/home/AdminHeroCard';
+import { AdminActionRow } from '@/components/admin-dashboard/home/AdminActionRow';
+import { AdminMiniStats } from '@/components/admin-dashboard/home/AdminMiniStats';
+import { AdminAttendanceWeek } from '@/components/admin-dashboard/home/AdminAttendanceWeek';
+import { AdminSubjectList } from '@/components/admin-dashboard/home/AdminSubjectList';
+import { AdminRecentActivity } from '@/components/admin-dashboard/home/AdminRecentActivity';
+import { AdminWeeklyReportSheet } from '@/components/admin-dashboard/home/AdminWeeklyReportSheet';
+import { SchoolPerformance } from '@/components/admin-dashboard/SchoolPerformance';
+import { ExamStatus } from '@/components/admin-dashboard/ExamStatus';
+import { StaffInsights } from '@/components/admin-dashboard/StaffInsights';
+import { UsageLimitsCard } from '@/components/admin-dashboard/UsageLimitsCard';
+
+const AVATAR_FALLBACK =
+  'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Nerd%20Face.png';
+
+const localIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Admin home — data parity with the web admin dashboard, laid out with the mobile design
+ * system (components/admin-dashboard/home/DashboardCard.tsx):
+ *
+ *   greeting → hero (students · attendance · average) → 4 quick actions → mini stats
+ *   → attendance week → performance overview → subjects → exams → staff → activity → plan
+ */
 export default function AdminHomeScreen() {
-  const { data: stats, isLoading: isStatsLoading, refetch: refetchStats } = useMySchoolStats();
-  const { data: analysisData, isLoading: isAnalysisLoading, refetch: refetchAnalysis } = useMyPerformanceAnalysis();
-  const [refreshing, setRefreshing] = useState(false);
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const isDark = useColorScheme() === 'dark';
+  const c = palette(isDark);
   const { isConnected } = useNetwork();
+  const queryClient = useQueryClient();
 
-  const isLoading = isStatsLoading && !stats;
-  const analysis = analysisData?.data || analysisData;
-
-  // Shared hook with staleTime: Infinity — auth user never goes stale mid-session.
-  // Replaces the previous inline useQuery which had staleTime: 0 and re-fetched on every focus.
   const { data: user } = useAuthUser();
-  const adminFirstName = user?.name?.split(' ')[0] || 'Admin';
+  const schoolId = useActiveSchoolId();
+
+  const { data: stats, isLoading: isStatsLoading, refetch: refetchStats } = useMySchoolStats();
+  const { data: hasPerformanceAccess } = useAiInsightsAccess(); // web gates AI analysis the same way
+  const { data: analysisData, isLoading: isAnalysisLoading, refetch: refetchAnalysis } = useMyPerformanceAnalysis();
+  const analysis = (analysisData as any)?.data || analysisData;
+  const { data: week } = useWeeklyAttendance();
+  const { data: schoolProfile } = useSchoolProfile(schoolId);
+  const { data: settings } = useSchoolSettings(schoolId);
+  const { data: sessions } = useSessions(schoolId);
+  const { data: unread } = useUnreadCount();
+  const unreadCount = Number((unread as any)?.count ?? (unread as any)?.data?.count ?? 0) || 0;
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+
+  // Keep the greeting / term current if the app stays open
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const firstName = user?.name?.split(' ')[0] || 'Admin';
+  const schoolName = schoolProfile?.name || (user as any)?.tenant?.name || 'Your School';
+  const { currentTerm, currentSession } = useMemo(() => {
+    const session = pickActiveSession(sessions, settings, schoolProfile);
+    return {
+      currentTerm: resolveCurrentTerm(session, settings, now),
+      currentSession: resolveCurrentSession(session, settings, now),
+    };
+  }, [sessions, settings, schoolProfile, now]);
+
+  const todayBucket = week?.days.find((d) => d.fullDate === localIso(now));
+  const attendanceToday = todayBucket && todayBucket.total > 0 ? todayBucket.rate : null;
+  const schoolAverage =
+    hasPerformanceAccess && Number(analysis?.totalAssessments) > 0 ? Number(analysis?.averageScore) : null;
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([
+      refetchStats(),
+      hasPerformanceAccess ? refetchAnalysis() : Promise.resolve(),
+      queryClient.invalidateQueries({ queryKey: ['feature-access'] }),
+      queryClient.invalidateQueries({ queryKey: ['attendanceOverview'] }),
+      queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      queryClient.invalidateQueries({ queryKey: ['myDashboardSummary'] }),
+      queryClient.invalidateQueries({ queryKey: ['exams'] }),
+    ]);
+  }, [refetchStats, refetchAnalysis, queryClient, hasPerformanceAccess]);
 
   const onRefresh = useCallback(async () => {
     if (!isConnected) return;
     setRefreshing(true);
-    await Promise.all([refetchStats(), refetchAnalysis()]);
-    setRefreshing(false);
-  }, [refetchStats, refetchAnalysis, isConnected]);
+    try {
+      await refreshAll();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [isConnected, refreshAll]);
 
-  // Defer refetches until after navigation animations settle
+  // Refresh the headline numbers when returning to the tab, after the transition settles
   useFocusEffect(
     useCallback(() => {
       if (!isConnected) return;
-      const task = InteractionManager.runAfterInteractions(() => {
+      return runAfterInteractions(() => {
         refetchStats();
-        refetchAnalysis();
+        if (hasPerformanceAccess) refetchAnalysis();
       });
-      return () => task.cancel();
-    }, [refetchStats, refetchAnalysis, isConnected])
+    }, [refetchStats, refetchAnalysis, isConnected, hasPerformanceAccess])
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: isDark ? '#020817' : '#f0f4f8' }]}>
-      <SafeAreaView style={{ flex: 1 }}>
+    <View style={[styles.root, { backgroundColor: c.screen }]}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={styles.scroll}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              enabled={isConnected !== false}
-              tintColor={isDark ? '#60a5fa' : '#2563eb'}
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={isConnected !== false} tintColor={ACCENT} />
           }
         >
-          {/* ─── Top Navigation Bar ────────────────────────────────────────── */}
-          <View style={styles.topBar}>
-            {/* Left: Avatar + Greeting */}
-            <TouchableOpacity
-              onPress={() => router.push('/admin-profile')}
-              style={styles.profileRow}
-              activeOpacity={0.8}
-            >
-              <View
-                style={[
-                  styles.avatarRing,
-                  { borderColor: isDark ? '#1e3a5f' : '#bfdbfe' },
-                ]}
-              >
+          {/* ─── Greeting ─────────────────────────────────────────────── */}
+          <View style={styles.header}>
+            <Pressable onPress={() => router.push('/admin-profile')} style={styles.profile} hitSlop={4}>
+              <View style={[styles.avatar, { backgroundColor: c.accentSoft }]}>
                 <Image
-                  source={{
-                    uri:
-                      user?.profileImage ||
-                      'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Nerd%20Face.png',
-                  }}
-                  placeholder={{ uri: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Nerd%20Face.png' }}
-                  style={{ width: '100%', height: '100%' }}
+                  source={{ uri: user?.profileImage || AVATAR_FALLBACK }}
+                  placeholder={{ uri: AVATAR_FALLBACK }}
+                  style={StyleSheet.absoluteFill}
                   contentFit="cover"
-                  transition={500}
+                  transition={300}
                 />
               </View>
-              <View>
-                <Text
-                  style={[
-                    styles.greetName,
-                    { color: isDark ? '#f1f5f9' : '#0f172a' },
-                  ]}
-                >
-                  {adminFirstName}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.greeting, { color: c.muted }]} numberOfLines={1}>
+                  {timeOfDayGreeting(now)},
                 </Text>
-                <View style={styles.onlineRow}>
-                  {isConnected !== false ? (
-                    <Wifi size={10} color="#10b981" strokeWidth={2.5} />
-                  ) : (
-                    <WifiOff size={10} color="#ef4444" strokeWidth={2.5} />
-                  )}
-                  <Text
-                    style={[
-                      styles.onlineText,
-                      { color: isConnected !== false ? '#10b981' : '#ef4444' },
-                    ]}
-                  >
-                    {isConnected !== false ? 'Online' : 'Offline'}
-                  </Text>
-                </View>
+                <Text style={[styles.name, { color: c.fg }]} numberOfLines={1}>
+                  {firstName} 👋
+                </Text>
               </View>
-            </TouchableOpacity>
+            </Pressable>
 
-            {/* Right: Search + Bell */}
-            <View style={styles.rightActions}>
+            <View style={styles.headerActions}>
               <Pressable
                 onPress={() => router.push('/admin-search' as any)}
-                style={({ pressed }) => [
-                  styles.iconBtn,
-                  {
-                    backgroundColor: isDark ? 'rgba(30,41,59,0.8)' : 'rgba(255,255,255,0.9)',
-                    borderColor: isDark ? '#1e293b' : '#e2e8f0',
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
+                style={({ pressed }) => [styles.iconBtn, { backgroundColor: c.card }, !isDark && softShadow, pressed && { opacity: 0.7 }]}
+                accessibilityLabel="Search"
               >
-                <Search size={18} color={isDark ? '#94a3b8' : '#475569'} />
+                <Search size={20} color={c.body} />
               </Pressable>
-
               <Pressable
                 onPress={() => router.push('/notifications')}
-                style={({ pressed }) => [
-                  styles.iconBtn,
-                  {
-                    backgroundColor: isDark ? 'rgba(30,41,59,0.8)' : 'rgba(255,255,255,0.9)',
-                    borderColor: isDark ? '#1e293b' : '#e2e8f0',
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
+                style={({ pressed }) => [styles.iconBtn, { backgroundColor: c.card }, !isDark && softShadow, pressed && { opacity: 0.7 }]}
+                accessibilityLabel={`Notifications, ${unreadCount} unread`}
               >
-                <Bell size={18} color={isDark ? '#94a3b8' : '#475569'} />
-                {/* Unread dot */}
-                <View style={styles.notifDot} />
+                <Bell size={20} color={c.body} />
+                {unreadCount > 0 && (
+                  <View style={[styles.badge, { borderColor: c.card }]}>
+                    <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                  </View>
+                )}
               </Pressable>
             </View>
           </View>
 
-          {/* ─── Offline Banner ────────────────────────────────────────────── */}
           {isConnected === false && (
-            <View style={styles.offlineBanner}>
-              <WifiOff size={14} color="#ef4444" />
-              <Text style={styles.offlineText}>
-                You're offline — showing cached data
-              </Text>
+            <View style={styles.offline}>
+              <WifiOff size={16} color="#E11D48" />
+              <Text style={styles.offlineText}>You're offline — showing saved data</Text>
             </View>
           )}
 
-          {/* ─── Hero Card ─────────────────────────────────────────────────── */}
-          <AdminHero schoolName="Admin Console" />
+          {/* ─── Hero + primary actions ───────────────────────────────── */}
+          <AdminHeroCard
+            totalStudents={stats?.students}
+            attendanceToday={attendanceToday}
+            schoolAverage={schoolAverage}
+            currentTerm={currentTerm}
+            currentSession={currentSession}
+            onPress={() => router.push('/(admin-tabs)/students')}
+            onOpenReport={() => setIsReportOpen(true)}
+          />
+          <AdminActionRow isDark={isDark} />
+          <AdminMiniStats stats={stats} isLoading={isStatsLoading} isDark={isDark} />
 
-          {/* ─── Metrics Ribbon ────────────────────────────────────────────── */}
-          <AdminInsights stats={stats} isLoading={isLoading} />
-
-          {/* ─── Quick Actions Grid ─────────────────────────────────────────── */}
-          <QuickActions />
-
-          {/* ─── Section divider ────────────────────────────────────────────── */}
-          <SectionDivider label="Performance" isDark={isDark} />
-
-          {/* ─── School Performance ─────────────────────────────────────────── */}
+          {/* ─── Insights ─────────────────────────────────────────────── */}
+          <AdminAttendanceWeek isDark={isDark} />
           <SchoolPerformance
             analysis={analysis}
             isLoading={isAnalysisLoading}
-            hasPerformanceAccess={true}
+            hasPerformanceAccess={hasPerformanceAccess === true}
           />
+          <AdminSubjectList isDark={isDark} />
 
-          {/* ─── Section divider ────────────────────────────────────────────── */}
-          <SectionDivider label="Attendance & Exams" isDark={isDark} />
-
-          <TodayAttendanceChart
-            onNavigate={() => router.push('/(admin-tabs)/classes')}
-          />
+          {/* ─── Operations ───────────────────────────────────────────── */}
           <ExamStatus />
-
-          {/* ─── Section divider ────────────────────────────────────────────── */}
-          <SectionDivider label="Analytics" isDark={isDark} />
-
-          <AcademicPerformanceChart stats={stats} />
-
-          {/* ─── Section divider ────────────────────────────────────────────── */}
-          <SectionDivider label="Staff" isDark={isDark} />
-
           <StaffInsights />
+          <AdminRecentActivity isDark={isDark} />
           <UsageLimitsCard />
         </ScrollView>
       </SafeAreaView>
-    </View>
-  );
-}
 
-// ─── Helper sub-component ──────────────────────────────────────────────────────
-function SectionDivider({ label, isDark }: { label: string; isDark: boolean }) {
-  return (
-    <View style={sectionStyles.row}>
-      <View
-        style={[
-          sectionStyles.line,
-          { backgroundColor: isDark ? '#1e293b' : '#e2e8f0' },
-        ]}
-      />
-      <Text
-        style={[
-          sectionStyles.label,
-          { color: isDark ? '#475569' : '#94a3b8' },
-        ]}
-      >
-        {label}
-      </Text>
-      <View
-        style={[
-          sectionStyles.line,
-          { backgroundColor: isDark ? '#1e293b' : '#e2e8f0' },
-        ]}
+      <AdminWeeklyReportSheet
+        visible={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        isDark={isDark}
+        schoolName={schoolName}
+        currentTerm={currentTerm}
+        currentSession={currentSession}
+        stats={stats}
+        analysis={analysis}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 110,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  // Top bar
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-    marginTop: 4,
-  },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  avatarRing: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    overflow: 'hidden',
+  root: { flex: 1 },
+  scroll: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 112 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  avatar: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden' },
+  greeting: { fontFamily: FONT.regular, fontSize: TYPE.body },
+  name: { fontFamily: FONT.bold, fontSize: TYPE.title, marginTop: 2 },
+  headerActions: { flexDirection: 'row', gap: 8 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 4,
+    borderRadius: 10,
     borderWidth: 2,
-  },
-  greetName: {
-    fontFamily: 'LexendBlack',
-    fontSize: 16,
-    letterSpacing: -0.3,
-  },
-  onlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 1,
-  },
-  onlineText: {
-    fontFamily: 'LexendBold',
-    fontSize: 10,
-    letterSpacing: 0.4,
-  },
-  rightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    backgroundColor: '#F43F5E',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    position: 'relative',
   },
-  notifDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#ef4444',
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  // Offline
-  offlineBanner: {
+  badgeText: { color: '#fff', fontFamily: FONT.bold, fontSize: TYPE.meta, lineHeight: 13 },
+  offline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.2)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    backgroundColor: 'rgba(244,63,94,0.08)',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     marginBottom: 16,
   },
-  offlineText: {
-    fontFamily: 'LexendBold',
-    fontSize: 12,
-    color: '#ef4444',
-  },
-});
-
-const sectionStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginVertical: 20,
-    paddingHorizontal: 4,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-  },
-  label: {
-    fontFamily: 'LexendBlack',
-    fontSize: 9,
-    letterSpacing: 2.5,
-    textTransform: 'uppercase',
-  },
+  offlineText: { fontFamily: FONT.bold, fontSize: TYPE.body, color: '#E11D48' },
 });

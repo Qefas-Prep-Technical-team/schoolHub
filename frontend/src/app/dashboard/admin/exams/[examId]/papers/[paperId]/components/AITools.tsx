@@ -17,6 +17,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import QuestionViewer from "@/app/dashboard/teacher/exams&quizzes/preview/components/QuestionViewer";
 import { useAuthStore } from "@/app/(auth)/login/services/auth-store";
+import { AIToolsLockedView } from "@/components/subscription/AIToolsLockedView";
 import {
   saveEncryptedDraft,
   loadEncryptedDraft,
@@ -124,7 +125,7 @@ export default function AITools({
   }, [isAiDraftHydrated, user?.id, paperId, mode, prompt, rawText, questionCount, questionType, previewQuestions]);
 
   // 1. Check feature access for aiInsights
-  const { data: hasAiAccess, isLoading: checkingAccess } = useFeatureAccess("aiInsights");
+  const { data: hasAiAccess, isLoading: checkingAccess } = useFeatureAccess("aiInsights", paper?.schoolId);
 
   // 2. Fetch daily AI usage stats
   const { data: aiUsage, refetch: refetchAiUsage } = useQuery({
@@ -165,8 +166,15 @@ export default function AITools({
         toast.error(message);
         setIsLimitModalOpen(true);
       } else if (status === 403) {
-        toast.error("AI Insights subscription required.");
-        setIsUpgradeModalOpen(true);
+        queryClient.invalidateQueries({ queryKey: ["feature-access", "aiInsights"] });
+        toast.error(
+          isTeacher
+            ? "Your school's plan does not include AI Tools or has expired. Please contact your school administrator to upgrade."
+            : "AI Insights subscription required."
+        );
+        if (!isTeacher) {
+          setIsUpgradeModalOpen(true);
+        }
       } else {
         toast.error(message);
       }
@@ -198,8 +206,15 @@ export default function AITools({
         toast.error(message);
         setIsLimitModalOpen(true);
       } else if (status === 403) {
-        toast.error("AI Insights subscription required.");
-        setIsUpgradeModalOpen(true);
+        queryClient.invalidateQueries({ queryKey: ["feature-access", "aiInsights"] });
+        toast.error(
+          isTeacher
+            ? "Your school's plan does not include AI Tools or has expired. Please contact your school administrator to upgrade."
+            : "AI Insights subscription required."
+        );
+        if (!isTeacher) {
+          setIsUpgradeModalOpen(true);
+        }
       } else {
         toast.error(message);
       }
@@ -292,93 +307,15 @@ export default function AITools({
     }));
   };
 
-  // Not Subscribed View
+  // Not Subscribed / Expired View
   if (!hasAiAccess) {
     return (
-      <div className="space-y-6">
-        <Card className="p-8 border-dashed border-amber-200 dark:border-amber-900/50 bg-gradient-to-br from-amber-500/5 via-transparent to-purple-500/5">
-          <div className="flex flex-col items-center text-center space-y-4">
-            <div className="h-16 w-16 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
-              <Lock size={32} className="text-amber-500" />
-            </div>
-            <div className="space-y-2 max-w-md">
-              <h3 className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-white flex items-center justify-center gap-2">
-                AI Generation Tools
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                  Premium
-                </span>
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                Automate question generation, parse exam text, and draft subject materials in seconds with our advanced AI assistant.
-              </p>
-            </div>
-            <div className="pt-2">
-              <Button
-                onClick={() => setIsUpgradeModalOpen(true)}
-                className="rounded-xl px-6 py-5 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 text-white font-bold shadow-lg shadow-amber-500/15 flex items-center gap-2 active:scale-95 transition-all"
-              >
-                <Sparkles size={16} /> Upgrade to AI Insights
-              </Button>
-            </div>
-          </div>
-        </Card>
-        
-        {/* Upgrade Modal */}
-        <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
-          <DialogContent className="sm:max-w-md rounded-[2.5rem] p-0 overflow-hidden border-0 shadow-2xl">
-            <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-10 text-white overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 via-transparent to-purple-500/10" />
-              <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-amber-400/5 blur-3xl" />
-              <div className="relative z-10">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="h-14 w-14 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
-                    <Lock size={24} className="text-amber-400" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400">Premium Feature</p>
-                    <h2 className="text-xl font-black tracking-tight text-white">AI Insights</h2>
-                  </div>
-                </div>
-                <p className="text-slate-400 text-sm leading-relaxed">
-                  Unlock powerful tools that generate assignment & exam questions, analyze curriculum concepts, and parse documents automatically.
-                </p>
-              </div>
-            </div>
-            <div className="p-8 bg-white dark:bg-slate-950 space-y-6">
-              <div className="space-y-3">
-                {[
-                  'Generate multiple choice, true/false, & short answer questions',
-                  'Parse raw textbooks, transcripts, or exams directly',
-                  'Save hours of prep time with direct database integration',
-                  'Access high-quality customized question banks',
-                ].map((feat) => (
-                  <div key={feat} className="flex items-center gap-3">
-                    <div className="h-5 w-5 rounded-full bg-amber-50 dark:bg-amber-400/10 border border-amber-200 dark:border-amber-400/20 flex items-center justify-center shrink-0">
-                      <Sparkles size={10} className="text-amber-500" />
-                    </div>
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{feat}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-col gap-3 pt-2">
-                <Button
-                  onClick={() => { setIsUpgradeModalOpen(false); window.location.href = '/dashboard/admin/billing'; }}
-                  className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 text-white shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
-                >
-                  <Sparkles size={16} /> Upgrade Your Plan <ArrowRight size={16} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => setIsUpgradeModalOpen(false)}
-                  className="w-full h-10 rounded-xl font-bold text-slate-500 hover:text-slate-700 text-sm"
-                >
-                  Maybe later
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
+      <AIToolsLockedView
+        isTeacher={isTeacher}
+        schoolName={paper?.school?.name}
+        isUpgradeModalOpen={isUpgradeModalOpen}
+        onUpgradeModalOpenChange={setIsUpgradeModalOpen}
+      />
     );
   }
 

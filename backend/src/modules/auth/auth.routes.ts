@@ -1,4 +1,5 @@
 import express from "express";
+import { verifyGoogleIdTokenMiddleware, verifyFacebookAccessTokenMiddleware } from "./social-token.middleware";
 import { authenticateToken } from "../../middleware/authMiddleware";
 import {
   registerSchool,
@@ -92,8 +93,8 @@ router.get("/students/code/:studentCode", getStudentByCode);
 router.post("/parents/link-child", linkChildToParent);
 
 // Social OAuth (Google & Facebook)
-router.post("/google", validateRequest(googleAuthSchema), googleAuth);
-router.post("/facebook", validateRequest(facebookAuthSchema), facebookAuth);
+router.post("/google", verifyGoogleIdTokenMiddleware, validateRequest(googleAuthSchema), googleAuth);
+router.post("/facebook", verifyFacebookAccessTokenMiddleware, validateRequest(facebookAuthSchema), facebookAuth);
 router.post("/facebook/data-deletion", facebookDataDeletion);
 
 // Verification

@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { Sparkles, FileText, Loader2, Check, RefreshCw, AlertCircle, Lock, ArrowRight, Clock } from "lucide-react";
+import { Sparkles, FileText, Loader2, Check, RefreshCw, AlertCircle, Lock, ArrowRight, Clock, School } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,8 @@ import { apiClient } from "@/lib/api/client";
 import LaTeXRenderer from "@/components/ui/LaTeXRenderer";
 import { useFeatureAccess } from "@/lib/api/hooks/useFeatureAccess";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useAuthStore } from "@/app/(auth)/login/services/auth-store";
+import { AIToolsLockedView } from "@/components/subscription/AIToolsLockedView";
 
 interface AIQuestion {
   type: "MULTIPLE_CHOICE" | "TRUE_FALSE" | "SHORT_ANSWER";
@@ -37,6 +39,8 @@ export default function AITools({
   onCancel: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const isTeacher = user?.userType === "TEACHER";
   const [mode, setMode] = useState<"generate" | "parse">("generate");
   const [prompt, setPrompt] = useState("");
   const [rawText, setRawText] = useState("");
@@ -46,7 +50,7 @@ export default function AITools({
   const [isLimitModalOpen, setIsLimitModalOpen] = useState(false);
 
   // 1. Check feature access for aiInsights
-  const { data: hasAiAccess, isLoading: checkingAccess } = useFeatureAccess("aiInsights");
+  const { data: hasAiAccess, isLoading: checkingAccess } = useFeatureAccess("aiInsights", assignment?.schoolId);
 
   // 2. Fetch daily AI usage stats
   const { data: aiUsage, refetch: refetchAiUsage } = useQuery({
@@ -56,6 +60,7 @@ export default function AITools({
       return response.data.data as { current: number; limit: number; remaining: number };
     },
     enabled: !!hasAiAccess,
+    staleTime: 1000 * 60 * 2,
   });
 
   const isLimitReached = aiUsage ? aiUsage.remaining <= 0 : false;
@@ -80,13 +85,20 @@ export default function AITools({
       console.error("AI Generation error:", err);
       const status = err.response?.status;
       const message = err.response?.data?.message || "AI Generation failed";
-      
+
       if (status === 429) {
         toast.error(message);
         setIsLimitModalOpen(true);
       } else if (status === 403) {
-        toast.error("AI Insights subscription required.");
-        setIsUpgradeModalOpen(true);
+        queryClient.invalidateQueries({ queryKey: ["feature-access", "aiInsights"] });
+        toast.error(
+          isTeacher
+            ? "Your school's plan does not include AI Tools or has expired. Please contact your school administrator to upgrade."
+            : "AI Insights subscription required."
+        );
+        if (!isTeacher) {
+          setIsUpgradeModalOpen(true);
+        }
       } else {
         toast.error(message);
       }
@@ -112,13 +124,20 @@ export default function AITools({
       console.error("AI Parse error:", err);
       const status = err.response?.status;
       const message = err.response?.data?.message || "Text parsing failed";
-      
+
       if (status === 429) {
         toast.error(message);
         setIsLimitModalOpen(true);
       } else if (status === 403) {
-        toast.error("AI Insights subscription required.");
-        setIsUpgradeModalOpen(true);
+        queryClient.invalidateQueries({ queryKey: ["feature-access", "aiInsights"] });
+        toast.error(
+          isTeacher
+            ? "Your school's plan does not include AI Tools or has expired. Please contact your school administrator to upgrade."
+            : "AI Insights subscription required."
+        );
+        if (!isTeacher) {
+          setIsUpgradeModalOpen(true);
+        }
       } else {
         toast.error(message);
       }
@@ -128,7 +147,7 @@ export default function AITools({
   // Mutation to add previewed questions to the paper
   const addQuestionsMutation = useMutation({
     mutationFn: async () => {
-      const promises = previewQuestions.map(q => 
+      const promises = previewQuestions.map(q =>
         apiClient.post(`/assignment/${assignmentId}/questions`, q)
       );
       await Promise.all(promises);
@@ -178,93 +197,15 @@ export default function AITools({
     );
   }
 
-  // Not Subscribed View
+  // Not Subscribed / Expired View
   if (!hasAiAccess) {
     return (
-      <div className="space-y-6">
-        <Card className="p-8 border-dashed border-amber-200 dark:border-amber-900/50 bg-gradient-to-br from-amber-500/5 via-transparent to-purple-500/5">
-          <div className="flex flex-col items-center text-center space-y-4">
-            <div className="h-16 w-16 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
-              <Lock size={32} className="text-amber-500" />
-            </div>
-            <div className="space-y-2 max-w-md">
-              <h3 className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-white flex items-center justify-center gap-2">
-                AI Generation Tools
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                  Premium
-                </span>
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                Automate question generation, parse exam text, and draft subject materials in seconds with our advanced AI assistant.
-              </p>
-            </div>
-            <div className="pt-2">
-              <Button
-                onClick={() => setIsUpgradeModalOpen(true)}
-                className="rounded-xl px-6 py-5 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 text-white font-bold shadow-lg shadow-amber-500/15 flex items-center gap-2 active:scale-95 transition-all"
-              >
-                <Sparkles size={16} /> Upgrade to AI Insights
-              </Button>
-            </div>
-          </div>
-        </Card>
-        
-        {/* Upgrade Modal */}
-        <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
-          <DialogContent className="sm:max-w-md rounded-[2.5rem] p-0 overflow-hidden border-0 shadow-2xl">
-            <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-10 text-white overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 via-transparent to-purple-500/10" />
-              <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-amber-400/5 blur-3xl" />
-              <div className="relative z-10">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="h-14 w-14 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
-                    <Lock size={24} className="text-amber-400" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400">Premium Feature</p>
-                    <h2 className="text-xl font-black tracking-tight text-white">AI Insights</h2>
-                  </div>
-                </div>
-                <p className="text-slate-400 text-sm leading-relaxed">
-                  Unlock powerful tools that generate assignment & exam questions, analyze curriculum concepts, and parse documents automatically.
-                </p>
-              </div>
-            </div>
-            <div className="p-8 bg-white dark:bg-slate-950 space-y-6">
-              <div className="space-y-3">
-                {[
-                  'Generate multiple choice, true/false, & short answer questions',
-                  'Parse raw textbooks, transcripts, or exams directly',
-                  'Save hours of prep time with direct database integration',
-                  'Access high-quality customized question banks',
-                ].map((feat) => (
-                  <div key={feat} className="flex items-center gap-3">
-                    <div className="h-5 w-5 rounded-full bg-amber-50 dark:bg-amber-400/10 border border-amber-200 dark:border-amber-400/20 flex items-center justify-center shrink-0">
-                      <Sparkles size={10} className="text-amber-500" />
-                    </div>
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{feat}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-col gap-3 pt-2">
-                <Button
-                  onClick={() => { setIsUpgradeModalOpen(false); window.location.href = '/dashboard/admin/billing'; }}
-                  className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 text-white shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
-                >
-                  <Sparkles size={16} /> Upgrade Your Plan <ArrowRight size={16} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => setIsUpgradeModalOpen(false)}
-                  className="w-full h-10 rounded-xl font-bold text-slate-500 hover:text-slate-700 text-sm"
-                >
-                  Maybe later
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
+      <AIToolsLockedView
+        isTeacher={isTeacher}
+        schoolName={assignment?.school?.name}
+        isUpgradeModalOpen={isUpgradeModalOpen}
+        onUpgradeModalOpenChange={setIsUpgradeModalOpen}
+      />
     );
   }
 
@@ -304,7 +245,7 @@ export default function AITools({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
                   {['A', 'B', 'C', 'D'].map(opt => (
                     <div key={opt} className={`p-1.5 rounded border ${(q as any)[`option${opt}`] ? 'bg-white dark:bg-gray-800 flex items-center gap-2' : 'opacity-50'} ${q.correctAnswer === opt ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-gray-100 dark:border-gray-700'}`}>
-                      <span className="font-bold mr-1 shrink-0">{opt}:</span> 
+                      <span className="font-bold mr-1 shrink-0">{opt}:</span>
                       <LaTeXRenderer content={(q as any)[`option${opt}`] || 'N/A'} className="text-[10px]" />
                     </div>
                   ))}
@@ -332,9 +273,9 @@ export default function AITools({
           </p>
         </div>
         <div className="space-y-4 mt-8 max-w-3xl mx-auto opacity-50 pointer-events-none">
-           <div className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse"></div>
-           <div className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse delay-75"></div>
-           <div className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse delay-150"></div>
+          <div className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse"></div>
+          <div className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse delay-75"></div>
+          <div className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl animate-pulse delay-150"></div>
         </div>
       </div>
     );
@@ -421,12 +362,16 @@ export default function AITools({
           <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
           <div>
             <span className="font-bold">Daily AI limit reached.</span> Quota resets tomorrow.{" "}
-            <button 
-              onClick={() => setIsLimitModalOpen(true)}
-              className="underline font-bold hover:text-red-800 dark:hover:text-red-300 ml-1"
-            >
-              Upgrade plan to get more.
-            </button>
+            {isTeacher ? (
+              <span className="font-medium">Contact your school admin to upgrade the school&apos;s plan for more prompts.</span>
+            ) : (
+              <button
+                onClick={() => setIsLimitModalOpen(true)}
+                className="underline font-bold hover:text-red-800 dark:hover:text-red-300 ml-1"
+              >
+                Upgrade plan to get more.
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -476,29 +421,44 @@ export default function AITools({
             <div className="relative z-10">
               <div className="flex items-center gap-3 mb-6">
                 <div className="h-14 w-14 rounded-2xl bg-red-50/10 border border-red-500/20 flex items-center justify-center">
-                  <Clock size={24} className="text-red-400" />
+                  {isTeacher ? <School size={24} className="text-red-400" /> : <Clock size={24} className="text-red-400" />}
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[0.3em] text-red-400">Limit Reached</p>
-                  <h2 className="text-xl font-black tracking-tight text-white">Daily AI limit hit</h2>
+                  <h2 className="text-xl font-black tracking-tight text-white">
+                    {isTeacher ? "School AI limit hit" : "Daily AI limit hit"}
+                  </h2>
                 </div>
               </div>
               <p className="text-slate-400 text-sm leading-relaxed">
-                You have used all of your daily AI prompts. The quota will reset tomorrow at midnight.
+                {isTeacher
+                  ? "Your school has used all of its daily AI prompts. The quota will reset tomorrow at midnight."
+                  : "You have used all of your daily AI prompts. The quota will reset tomorrow at midnight."}
               </p>
             </div>
           </div>
           <div className="p-8 bg-white dark:bg-slate-950 space-y-6">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Upgrade to a higher plan to get more daily prompts and run unlimited generations.
+              {isTeacher
+                ? "Contact your school admin to upgrade the school\u2019s subscription plan for more daily AI prompts."
+                : "Upgrade to a higher plan to get more daily prompts and run unlimited generations."}
             </p>
             <div className="flex flex-col gap-3 pt-2">
-              <Button
-                onClick={() => { setIsLimitModalOpen(false); window.location.href = '/dashboard/admin/billing'; }}
-                className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 text-white shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
-              >
-                <Sparkles size={16} /> Upgrade Plan <ArrowRight size={16} />
-              </Button>
+              {isTeacher ? (
+                <Button
+                  onClick={() => setIsLimitModalOpen(false)}
+                  className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-sm bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-800 hover:to-slate-700 text-white shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2"
+                >
+                  <School size={16} /> Got it
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => { setIsLimitModalOpen(false); window.location.href = '/dashboard/admin/billing'; }}
+                  className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-600 hover:to-amber-500 text-white shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+                >
+                  <Sparkles size={16} /> Upgrade Plan <ArrowRight size={16} />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 onClick={() => setIsLimitModalOpen(false)}

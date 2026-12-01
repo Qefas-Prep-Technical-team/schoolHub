@@ -178,6 +178,7 @@ export async function GET(request: NextRequest) {
         headers: {
           "user-agent": userAgent,
           "x-forwarded-for": clientIp,
+          "x-internal-auth": process.env.INTERNAL_AUTH_SECRET || "",
         },
       }
     );

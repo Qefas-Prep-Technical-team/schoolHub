@@ -40,7 +40,7 @@ import { apiClient } from '@/lib/api/client';
 import { useAdminTeachers } from '@/lib/api/hooks/useAdmin';
 import { useMySchoolStats } from '@/lib/api/hooks/useSchool';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as FileSystem from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -666,10 +666,11 @@ export default function AdminTeachersScreen() {
         ].join(',')
       );
       const csv = [headers.join(','), ...rows].join('\n');
-      // @ts-ignore
-      const fileUri = `${FileSystem.documentDirectory}teachers_${new Date().toISOString().split('T')[0]}.csv`;
-      // @ts-ignore
-      await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+      const file = new File(Paths.cache, `teachers_${new Date().toISOString().split('T')[0]}.csv`);
+      if (file.exists) file.delete();
+      file.create();
+      await file.write(csv);
+      const fileUri = file.uri;
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri);
       } else {
