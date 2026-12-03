@@ -7,7 +7,7 @@ import { examService } from "@/lib/api/services/examService";
 import { teacherService } from "@/lib/api/services/teacherService";
 import { CreatePaperForm } from "./components/CreatePaperForm";
 import { sessionService } from "@/lib/api/services/sessionService";
-import { Copy, FileText, Clock, Users, Check, Loader2, ShieldCheck, ChevronLeft, Settings2, Calendar, Trash2, Link as LinkIcon, Link2Off, Globe, Lock, Unlock, AlertCircle, Shuffle, Building2, Eye, Edit, BookOpen, User, List, LayoutGrid, Plus } from "lucide-react";
+import { Copy, FileText, Clock, Users, Check, Loader2, ShieldCheck, ChevronLeft, Settings2, Calendar, Trash2, Link as LinkIcon, Link2Off, Globe, Lock, Unlock, AlertCircle, Shuffle, Building2, Eye, Edit, BookOpen, User, List, LayoutGrid, Plus, XCircle } from "lucide-react";
 import { useUnlinkPaper } from "@/lib/api/hooks/useExams";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
@@ -58,13 +58,6 @@ export default function ExamPapersPage() {
     queryFn: () => examService.getExamPapers(examId),
     enabled: !!examId,
   });
-
-  // Auto-redirect: if this exam has exactly 1 paper, go straight to the paper edit page
-  useEffect(() => {
-    if (!isLoadingPapers && papers.length === 1) {
-      router.replace(`/dashboard/teacher/exams&quizzes/papers/${(papers[0] as any).id}`);
-    }
-  }, [papers, isLoadingPapers, router]);
 
   const validateExamMutation = useMutation({
     mutationFn: () => examService.validateExam(examId),
@@ -161,7 +154,7 @@ export default function ExamPapersPage() {
     isOpen: false,
     title: "",
     description: "",
-    onConfirm: () => {},
+    onConfirm: () => { },
     variant: "danger",
     confirmText: "Confirm",
   });
@@ -209,10 +202,10 @@ export default function ExamPapersPage() {
   });
 
   // Use the school ID associated with the exam for all contextual fetches
-  const activeSchoolId = user?.schools?.[0]?.schoolId|| schoolId;
+  const activeSchoolId = exam?.schoolId || user?.schools?.[0]?.schoolId || schoolId;
 
   // Fetch Classes for the selector
-  const { data: classesData } = useQuery({
+  const { data: classesData, isLoading: isLoadingClasses } = useQuery({
     queryKey: ["school-classes", activeSchoolId],
     queryFn: async () => {
       const { data } = await apiClient.get(`/classes?schoolId=${activeSchoolId}`);
@@ -222,7 +215,7 @@ export default function ExamPapersPage() {
   });
 
   // Fetch Departments for the selector
-  const { data: departmentsData } = useQuery({
+  const { data: departmentsData, isLoading: isLoadingDepartments } = useQuery({
     queryKey: ["school-departments", activeSchoolId],
     queryFn: async () => {
       const { data } = await apiClient.get(`/academic/departments?schoolId=${activeSchoolId}`);
@@ -232,29 +225,56 @@ export default function ExamPapersPage() {
   });
 
   // Fetch Sessions for the selector
-  const { data: sessionsData } = useQuery({
+  const { data: sessionsData, isLoading: isLoadingSessions } = useQuery({
     queryKey: ["school-sessions", activeSchoolId],
     queryFn: () => sessionService.getSessions(),
     enabled: isSettingsOpen && !!activeSchoolId,
   });
 
-  // Sync settings when scope changes
-  useEffect(() => {
-    if (examSettings.scope === "SCHOOL") {
-      // For school scope, class and department are optional filters
-    } else if (examSettings.scope === "CLASS") {
-      setExamSettings(prev => ({ ...prev, departmentIds: [] }));
-    } else if (examSettings.scope === "DEPARTMENT") {
-      setExamSettings(prev => ({ ...prev, classId: "" }));
+  // Merge school departments with any departments already attached to the exam
+  const mergedDepartments = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    if (Array.isArray(departmentsData)) {
+      for (const d of departmentsData as Array<{ id?: string; name?: string }>) {
+        if (d?.id) map.set(d.id, { id: d.id, name: d.name || "Unnamed Department" });
+      }
     }
+    if (Array.isArray(exam?.departments)) {
+      for (const link of exam.departments as Array<{
+        departmentId?: string;
+        department?: { id?: string; name?: string };
+        id?: string;
+        name?: string;
+      }>) {
+        const deptId = link.departmentId || link.department?.id || link.id;
+        const deptName = link.department?.name || link.name;
+        if (deptId && !map.has(deptId)) {
+          map.set(deptId, { id: deptId, name: deptName || "Attached Department" });
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [departmentsData, exam?.departments]);
 
+  // Keep resultReleaseAt cleared when immediate result release is enabled
+  useEffect(() => {
     if (examSettings.allowImmediateResult) {
-      setExamSettings(prev => ({ ...prev, resultReleaseAt: "" }));
+      setExamSettings(prev => (prev.resultReleaseAt ? { ...prev, resultReleaseAt: "" } : prev));
     }
-  }, [examSettings.scope, examSettings.allowImmediateResult]);
+  }, [examSettings.allowImmediateResult]);
 
   useEffect(() => {
     if (exam && isSettingsOpen) {
+      const attachedDeptIds = Array.from(
+        new Set(
+          (exam.departments || [])
+            .map((d: { departmentId?: string; department?: { id?: string }; id?: string }) =>
+              d.departmentId || d.department?.id || d.id
+            )
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+
       setExamSettings({
         title: exam.title || "",
         description: exam.description || "",
@@ -264,7 +284,7 @@ export default function ExamPapersPage() {
         allowImmediateResult: !!exam.allowImmediateResult,
         scope: exam.scope || "SCHOOL",
         classId: exam.classId || "",
-        departmentIds: exam.departments?.map((d: any) => d.departmentId || d.department?.id) || [],
+        departmentIds: attachedDeptIds,
         durationMinutes: exam.durationMinutes || 0,
         sessionId: exam.sessionId || "",
         term: exam.term || "",
@@ -276,17 +296,23 @@ export default function ExamPapersPage() {
 
   // ── Single-paper exam type logic ────────────────────────────────────────
   const SINGLE_PAPER_TYPES = ['QUIZ', 'CA', 'ASSIGNMENT'];
-  const isSinglePaperType = exam && SINGLE_PAPER_TYPES.includes((exam as any).category || (exam as any).type || '');
-  const isExamWithOnePaper = !isSinglePaperType && papers.length === 1;
+  const examMode = (exam as { mode?: string } | undefined)?.mode;
+  const isMultiPaperExam = examMode === 'COMBINED' || examMode === 'MULTI_SUBJECT';
+  const isSinglePaperType = Boolean(
+    exam &&
+    !isMultiPaperExam &&
+    (SINGLE_PAPER_TYPES.includes((exam as any).category || (exam as any).type || '') ||
+      examMode === 'SINGLE_SUBJECT')
+  );
 
-  // Auto-redirect when a paper already exists
+  // Auto-redirect ONLY for dedicated single-paper assessments (never multi-paper exams)
   useEffect(() => {
     if (isLoadingExam || isLoadingPapers) return;
     if (!exam || papers === undefined) return;
-    if ((isSinglePaperType && papers.length === 1) || isExamWithOnePaper) {
+    if (isSinglePaperType && papers.length === 1) {
       router.replace(`/dashboard/teacher/exams&quizzes/papers/${papers[0].id}`);
     }
-  }, [exam, papers, isLoadingExam, isLoadingPapers]);
+  }, [exam, papers, isLoadingExam, isLoadingPapers, isSinglePaperType, router]);
 
   // Auto-create mutation for single-paper types with no paper yet
   const [quickSetupTitle, setQuickSetupTitle] = useState('');
@@ -371,10 +397,10 @@ export default function ExamPapersPage() {
 
   // Category display helpers
   const categoryMeta: Record<string, { label: string; color: string; icon: string }> = {
-    QUIZ:       { label: 'Quiz',       color: 'indigo',  icon: '📝' },
-    CA:         { label: 'C.A.',       color: 'emerald', icon: '📊' },
-    ASSIGNMENT: { label: 'Assignment', color: 'amber',   icon: '📋' },
-    EXAM:       { label: 'Exam',       color: 'primary', icon: '📄' },
+    QUIZ: { label: 'Quiz', color: 'indigo', icon: '📝' },
+    CA: { label: 'C.A.', color: 'emerald', icon: '📊' },
+    ASSIGNMENT: { label: 'Assignment', color: 'amber', icon: '📋' },
+    EXAM: { label: 'Exam', color: 'primary', icon: '📄' },
   };
   const catKey = (exam as any)?.category || (exam as any)?.type || 'EXAM';
   const cat = categoryMeta[catKey] ?? categoryMeta.EXAM;
@@ -407,12 +433,12 @@ export default function ExamPapersPage() {
   }
 
   // ── Derived display values ────────────────────────────────────────────────
-  const totalMarks   = papers.reduce((s, p) => s + (p.totalMarks || 0), 0);
-  const totalMins    = papers.reduce((s, p) => s + (p.durationMinutes || 0), 0);
+  const totalMarks = papers.reduce((s, p) => s + (p.totalMarks || 0), 0);
+  const totalMins = papers.reduce((s, p) => s + (p.durationMinutes || 0), 0);
   const publishedCnt = papers.filter(p => p.status === "PUBLISHED").length;
 
-  // ── Redirect shimmer — paper exists, waiting for router.replace ────────────
-  if (!isLoadingExam && !isLoadingPapers && ((isSinglePaperType && papers.length === 1) || isExamWithOnePaper)) {
+  // ── Redirect shimmer — single-paper assessment waiting for router.replace ────────────
+  if (!isLoadingExam && !isLoadingPapers && isSinglePaperType && papers.length === 1) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-slate-400">
@@ -481,11 +507,10 @@ export default function ExamPapersPage() {
                     <button
                       key={mins}
                       onClick={() => setQuickSetupDuration(mins)}
-                      className={`h-9 sm:h-10 sm:flex-1 rounded-xl border text-xs font-black transition-all ${
-                        quickSetupDuration === mins
+                      className={`h-9 sm:h-10 sm:flex-1 rounded-xl border text-xs font-black transition-all ${quickSetupDuration === mins
                           ? 'bg-primary border-primary text-white shadow-md shadow-primary/25'
                           : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-primary/50 hover:text-primary'
-                      }`}
+                        }`}
                     >
                       {mins}m
                     </button>
@@ -615,16 +640,15 @@ export default function ExamPapersPage() {
             {/* Quick stats */}
             <div className="grid grid-cols-2 sm:flex sm:items-center w-full sm:w-auto bg-white/5 border border-white/10 rounded-2xl p-2 sm:px-4 sm:py-2.5 gap-2 sm:gap-0">
               {[
-                { label: "Papers",  value: papers.length, color: "text-white" },
-                { label: "Marks",   value: totalMarks,    color: "text-primary" },
-                { label: "Minutes", value: totalMins,     color: "text-indigo-400" },
-                { label: "Attempts",value: attempts.length, color: "text-emerald-400" },
+                { label: "Papers", value: papers.length, color: "text-white" },
+                { label: "Marks", value: totalMarks, color: "text-primary" },
+                { label: "Minutes", value: totalMins, color: "text-indigo-400" },
+                { label: "Attempts", value: attempts.length, color: "text-emerald-400" },
               ].map((s, i) => (
                 <div
                   key={s.label}
-                  className={`flex flex-col items-center justify-center p-2 rounded-xl bg-white/[0.04] sm:bg-transparent sm:px-4 sm:py-0 border border-white/5 sm:border-0 ${
-                    i > 0 ? "sm:border-l sm:border-white/10" : ""
-                  }`}
+                  className={`flex flex-col items-center justify-center p-2 rounded-xl bg-white/[0.04] sm:bg-transparent sm:px-4 sm:py-0 border border-white/5 sm:border-0 ${i > 0 ? "sm:border-l sm:border-white/10" : ""
+                    }`}
                 >
                   <span className={`text-lg sm:text-xl font-black leading-none ${s.color}`}>{s.value}</span>
                   <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400 sm:text-slate-500 mt-1 sm:mt-0.5">{s.label}</span>
@@ -761,23 +785,78 @@ export default function ExamPapersPage() {
                           </div>
                           <div className="space-y-2">
                             <Label className="text-xs font-bold text-slate-600 dark:text-slate-400">Target Class</Label>
-                            <select className="w-full h-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-4 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer" value={examSettings.classId} onChange={(e) => setExamSettings({ ...examSettings, classId: e.target.value })}>
-                              <option value="">No specific class</option>
-                              {classesData?.map((c: any) => (<option key={c.id} value={c.id}>{c.name} {c.section}</option>))}
-                            </select>
+                            {isLoadingClasses ? (
+                              <Skeleton className="w-full h-12 rounded-xl" />
+                            ) : (
+                              <select className="w-full h-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-4 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer" value={examSettings.classId} onChange={(e) => setExamSettings({ ...examSettings, classId: e.target.value })}>
+                                <option value="">No specific class</option>
+                                {classesData?.map((c: any) => (<option key={c.id} value={c.id}>{c.name} {c.section}</option>))}
+                              </select>
+                            )}
                           </div>
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
                               <Label className="text-xs font-bold text-slate-600 dark:text-slate-400">Target Departments <span className="font-normal text-slate-400">(Optional)</span></Label>
-                              <span className="text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded-full">{examSettings.departmentIds?.length || 0} Selected</span>
+                              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${(examSettings.departmentIds?.length || 0) > 0
+                                  ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                                }`}>
+                                {isLoadingDepartments ? "Loading…" : `${examSettings.departmentIds?.length || 0} Attached`}
+                              </span>
                             </div>
-                            {departmentsData && departmentsData.length > 0 ? (
+
+                            {!isLoadingDepartments && (examSettings.departmentIds?.length || 0) > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mr-1">
+                                  Attached:
+                                </span>
+                                {examSettings.departmentIds.map((deptId) => {
+                                  const match = mergedDepartments.find((d) => d.id === deptId);
+                                  return (
+                                    <span
+                                      key={deptId}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-xs"
+                                    >
+                                      <Check size={11} strokeWidth={3} className="text-emerald-600 dark:text-emerald-400" />
+                                      <span>{match?.name || "Department"}</span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove ${match?.name || "department"}`}
+                                        onClick={() =>
+                                          setExamSettings((prev) => ({
+                                            ...prev,
+                                            departmentIds: prev.departmentIds.filter((id) => id !== deptId),
+                                          }))
+                                        }
+                                        className="ml-0.5 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                                      >
+                                        <XCircle size={12} />
+                                      </button>
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {isLoadingDepartments || isLoadingExam ? (
                               <div className="grid grid-cols-2 gap-2">
-                                {departmentsData.map((d: any) => {
+                                {[1, 2, 3, 4].map((idx) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50"
+                                  >
+                                    <Skeleton className="h-4 w-4 rounded shrink-0" />
+                                    <Skeleton className="h-3.5 flex-1 rounded" />
+                                  </div>
+                                ))}
+                              </div>
+                            ) : mergedDepartments.length > 0 ? (
+                              <div className="grid grid-cols-2 gap-2">
+                                {mergedDepartments.map((d) => {
                                   const isSelected = examSettings.departmentIds?.includes(d.id);
                                   return (
-                                    <div key={d.id} onClick={() => { const current = examSettings.departmentIds || []; const next = current.includes(d.id) ? current.filter((id) => id !== d.id) : [...current, d.id]; setExamSettings({ ...examSettings, departmentIds: next }); }} className={`cursor-pointer flex items-center gap-3 p-3 rounded-xl border transition-all ${isSelected ? "bg-indigo-50 dark:bg-indigo-900/20 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300" : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-300"}`}>
-                                      <div className={`w-4 h-4 flex-shrink-0 rounded flex items-center justify-center border ${isSelected ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 dark:border-slate-700 text-transparent"}`}><Check size={10} strokeWidth={4} /></div>
+                                    <div key={d.id} onClick={() => { const current = examSettings.departmentIds || []; const next = current.includes(d.id) ? current.filter((id) => id !== d.id) : [...current, d.id]; setExamSettings({ ...examSettings, departmentIds: next }); }} className={`cursor-pointer flex items-center gap-3 p-3 rounded-xl border transition-all ${isSelected ? "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300" : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-300"}`}>
+                                      <div className={`w-4 h-4 flex-shrink-0 rounded flex items-center justify-center border ${isSelected ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 dark:border-slate-700 text-transparent"}`}><Check size={10} strokeWidth={4} /></div>
                                       <span className="text-xs font-bold truncate">{d.name}</span>
                                     </div>
                                   );
@@ -799,10 +878,14 @@ export default function ExamPapersPage() {
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <Label className="text-xs font-bold text-slate-600 dark:text-slate-400">Session</Label>
-                              <select className="w-full h-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-4 text-sm outline-none focus:border-indigo-500 cursor-pointer" value={examSettings.sessionId} onChange={(e) => setExamSettings({ ...examSettings, sessionId: e.target.value })}>
-                                <option value="">No specific session</option>
-                                {sessionsData?.map((s: any) => (<option key={s.id} value={s.id}>{s.name}</option>))}
-                              </select>
+                              {isLoadingSessions ? (
+                                <Skeleton className="w-full h-12 rounded-xl" />
+                              ) : (
+                                <select className="w-full h-12 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-4 text-sm outline-none focus:border-indigo-500 cursor-pointer" value={examSettings.sessionId} onChange={(e) => setExamSettings({ ...examSettings, sessionId: e.target.value })}>
+                                  <option value="">No specific session</option>
+                                  {sessionsData?.map((s: any) => (<option key={s.id} value={s.id}>{s.name}</option>))}
+                                </select>
+                              )}
                             </div>
                             <div className="space-y-2">
                               <Label className="text-xs font-bold text-slate-600 dark:text-slate-400">Term</Label>
@@ -921,14 +1004,36 @@ export default function ExamPapersPage() {
             />
 
             <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Quick Link</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
+                  Quick Link
+                </p>
+                <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                  Save time
+                </span>
+              </div>
               <AddExistingPaperModal
                 examId={examId}
                 trigger={
-                  <Button variant="outline" className="w-full justify-start gap-3 h-11 rounded-2xl border-dashed border-slate-200 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all font-bold text-sm">
-                    <LinkIcon className="h-4 w-4" />
-                    Link Existing Paper
-                  </Button>
+                  <div className="relative group p-[1.5px] rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 shadow-[0_0_20px_-4px_rgba(16,185,129,0.55)] hover:shadow-[0_0_28px_-2px_rgba(16,185,129,0.85)] transition-all duration-300 cursor-pointer">
+                    <div className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 opacity-35 blur-md animate-pulse group-hover:opacity-65 transition-opacity" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="relative w-full justify-between px-3.5 h-12 rounded-[14px] bg-white dark:bg-slate-950 hover:bg-emerald-50/90 dark:hover:bg-slate-900 text-emerald-700 dark:text-emerald-200 transition-all font-extrabold text-sm cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span className="h-7 w-7 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <LinkIcon className="h-4 w-4" />
+                        </span>
+                        <span>Link Existing Paper</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white">
+                        Browse
+                      </span>
+                    </Button>
+                  </div>
                 }
               />
               <p className="text-[10px] text-slate-400 mt-2.5 text-center font-medium">Reuse papers from other exams or saved drafts.</p>
@@ -969,11 +1074,10 @@ export default function ExamPapersPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode('list')}
-                  className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${
-                    viewMode === 'list'
+                  className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${viewMode === 'list'
                       ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs'
                       : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
-                  }`}
+                    }`}
                   title="List View"
                 >
                   <List size={16} strokeWidth={2.5} />
@@ -981,11 +1085,10 @@ export default function ExamPapersPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
-                  className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${
-                    viewMode === 'grid'
+                  className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${viewMode === 'grid'
                       ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs'
                       : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
-                  }`}
+                    }`}
                   title="Grid View"
                 >
                   <LayoutGrid size={16} strokeWidth={2.5} />
@@ -1031,7 +1134,7 @@ export default function ExamPapersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {papers.map((paper, idx) => {
                 const isTeacher = user?.userType === "TEACHER";
-                const isAdmin   = user?.userType === "ADMIN";
+                const isAdmin = user?.userType === "ADMIN";
                 const isExamCreator = exam?.teacherId === user?.id;
                 const isPaperCreator = paper.teacherId === user?.id;
                 const isDirectlyAssigned = (paper as any).assignedTeachers?.some((t: any) => t.id === user?.id);
@@ -1060,11 +1163,10 @@ export default function ExamPapersPage() {
                         toast.info("Only teachers assigned to this subject, paper creator, or admins can manage this paper.");
                       }
                     }}
-                    className={`group relative flex flex-col justify-between bg-white dark:bg-slate-900 border rounded-3xl p-5 sm:p-6 transition-all duration-200 ${
-                      canAccess
+                    className={`group relative flex flex-col justify-between bg-white dark:bg-slate-900 border rounded-3xl p-5 sm:p-6 transition-all duration-200 ${canAccess
                         ? "border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 hover:shadow-xl hover:shadow-emerald-900/5 cursor-pointer active:scale-[0.99]"
                         : "border-slate-200 dark:border-slate-800 opacity-75 cursor-not-allowed"
-                    }`}
+                      }`}
                   >
                     {/* Top Accent Strip */}
                     <div className={`absolute top-0 left-6 right-6 h-1 rounded-b-full ${isPublishedPaper ? "bg-emerald-400" : "bg-amber-400"}`} />
@@ -1073,11 +1175,10 @@ export default function ExamPapersPage() {
                       {/* Top Bar: Icon, Number, & Action Buttons */}
                       <div className="flex items-start justify-between gap-2 mb-3">
                         <div className="flex items-center gap-2.5">
-                          <div className={`h-10 w-10 sm:h-11 sm:w-11 rounded-2xl flex items-center justify-center transition-colors flex-shrink-0 ${
-                            canAccess
+                          <div className={`h-10 w-10 sm:h-11 sm:w-11 rounded-2xl flex items-center justify-center transition-colors flex-shrink-0 ${canAccess
                               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                          }`}>
+                            }`}>
                             <FileText size={20} />
                           </div>
                           <span className="font-mono text-xs font-black text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg">
@@ -1215,8 +1316,8 @@ export default function ExamPapersPage() {
                             {isPaperCreator
                               ? "You (Creator)"
                               : isSubjectAssigned
-                              ? "You (Subject Teacher)"
-                              : (paper.teacher?.name || (paper.teacherId ? "Assigned" : "Unassigned"))}
+                                ? "You (Subject Teacher)"
+                                : (paper.teacher?.name || (paper.teacherId ? "Assigned" : "Unassigned"))}
                           </span>
                         </div>
                         <span className="flex-shrink-0 text-slate-400">
@@ -1233,7 +1334,7 @@ export default function ExamPapersPage() {
             <div className="grid grid-cols-1 gap-3.5 sm:gap-4">
               {papers.map((paper, idx) => {
                 const isTeacher = user?.userType === "TEACHER";
-                const isAdmin   = user?.userType === "ADMIN";
+                const isAdmin = user?.userType === "ADMIN";
                 const isExamCreator = exam?.teacherId === user?.id;
                 const isPaperCreator = paper.teacherId === user?.id;
                 const isDirectlyAssigned = (paper as any).assignedTeachers?.some((t: any) => t.id === user?.id);
@@ -1262,11 +1363,10 @@ export default function ExamPapersPage() {
                         toast.info("Only teachers assigned to this subject, paper creator, or admins can manage this paper.");
                       }
                     }}
-                    className={`group relative bg-white dark:bg-slate-900 border rounded-3xl p-4 sm:p-6 transition-all ${
-                      canAccess
+                    className={`group relative bg-white dark:bg-slate-900 border rounded-3xl p-4 sm:p-6 transition-all ${canAccess
                         ? "border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-900/5 cursor-pointer"
                         : "border-slate-200 dark:border-slate-800 opacity-70 cursor-not-allowed"
-                    }`}
+                      }`}
                   >
                     {/* Left accent stripe */}
                     <div className={`absolute left-0 top-6 bottom-6 w-1 rounded-full ${isPublishedPaper ? "bg-emerald-400" : "bg-amber-400"}`} />
@@ -1274,11 +1374,10 @@ export default function ExamPapersPage() {
                     <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4 pl-2 sm:pl-3">
                       {/* Left Block: Icon & Number Badge */}
                       <div className="flex items-center gap-2.5 sm:block flex-shrink-0">
-                        <div className={`h-11 w-11 sm:h-12 sm:w-12 rounded-2xl flex items-center justify-center transition-colors ${
-                          canAccess
+                        <div className={`h-11 w-11 sm:h-12 sm:w-12 rounded-2xl flex items-center justify-center transition-colors ${canAccess
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                        }`}>
+                          }`}>
                           <FileText size={22} />
                         </div>
                         <span className="sm:hidden font-mono text-xs font-black text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg">
@@ -1412,8 +1511,8 @@ export default function ExamPapersPage() {
                             {isPaperCreator
                               ? "You (Creator)"
                               : isSubjectAssigned
-                              ? "You (Subject Teacher)"
-                              : (paper.teacher?.name || (paper.teacherId ? "Assigned Teacher" : "Unassigned"))}
+                                ? "You (Subject Teacher)"
+                                : (paper.teacher?.name || (paper.teacherId ? "Assigned Teacher" : "Unassigned"))}
                           </div>
                           <div className="sm:ml-auto text-slate-400 dark:text-slate-500 font-medium text-[11px]">
                             Updated {format(new Date((paper as any).updatedAt), "MMM d")}
@@ -1456,11 +1555,10 @@ export default function ExamPapersPage() {
                   <button
                     type="button"
                     onClick={() => setParticipantsViewMode('table')}
-                    className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${
-                      participantsViewMode === 'table'
+                    className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${participantsViewMode === 'table'
                         ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs'
                         : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
-                    }`}
+                      }`}
                     title="Table View"
                   >
                     <List size={16} strokeWidth={2.5} />
@@ -1468,11 +1566,10 @@ export default function ExamPapersPage() {
                   <button
                     type="button"
                     onClick={() => setParticipantsViewMode('grid')}
-                    className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${
-                      participantsViewMode === 'grid'
+                    className={`p-1.5 sm:p-2 rounded-lg cursor-pointer transition-all ${participantsViewMode === 'grid'
                         ? 'bg-white dark:bg-slate-700 text-primary dark:text-white shadow-xs'
                         : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
-                    }`}
+                      }`}
                     title="Grid View"
                   >
                     <LayoutGrid size={16} strokeWidth={2.5} />
@@ -1518,9 +1615,9 @@ export default function ExamPapersPage() {
                   const scorePercent = attempt.totalMarks > 0 ? Math.round((attempt.totalScore / attempt.totalMarks) * 100) : 0;
                   const initials = (attempt.student?.name || "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
                   const statusMap: Record<string, string> = {
-                    SCORED:      "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800",
-                    SUBMITTED:   "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800",
-                    EXPIRED:     "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-800",
+                    SCORED: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800",
+                    SUBMITTED: "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800",
+                    EXPIRED: "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-800",
                     IN_PROGRESS: "bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-800",
                   };
                   const statusCls = statusMap[attempt.status] || statusMap.IN_PROGRESS;
@@ -1557,11 +1654,10 @@ export default function ExamPapersPage() {
                         {/* Grade Status Pill */}
                         <div className="flex flex-wrap items-center gap-2 mb-3.5">
                           {attempt.grades && attempt.grades.length > 0 ? (
-                            <span className={`inline-flex items-center gap-1 border text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${
-                              attempt.grades[0].status === 'PUBLISHED' 
+                            <span className={`inline-flex items-center gap-1 border text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${attempt.grades[0].status === 'PUBLISHED'
                                 ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800"
                                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                            }`}>
+                              }`}>
                               {attempt.grades[0].status === 'PUBLISHED' ? "Grade Approved" : "Unapproved Grade"}
                             </span>
                           ) : (
@@ -1660,11 +1756,11 @@ export default function ExamPapersPage() {
                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
                   {paginatedAttempts.map((attempt: any) => {
                     const scorePercent = attempt.totalMarks > 0 ? Math.round((attempt.totalScore / attempt.totalMarks) * 100) : 0;
-                    const initials = (attempt.student?.name || "?").split(" ").map((n: string) => n[0]).join("").slice(0,2).toUpperCase();
+                    const initials = (attempt.student?.name || "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
                     const statusMap: Record<string, string> = {
-                      SCORED:    "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800",
+                      SCORED: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800",
                       SUBMITTED: "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-800",
-                      EXPIRED:   "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-800",
+                      EXPIRED: "bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-800",
                       IN_PROGRESS: "bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-800",
                     };
                     const statusCls = statusMap[attempt.status] || statusMap.IN_PROGRESS;
@@ -1689,11 +1785,10 @@ export default function ExamPapersPage() {
                         </td>
                         <td className="px-8 py-4">
                           {attempt.grades && attempt.grades.length > 0 ? (
-                            <span className={`inline-flex items-center gap-1 border text-[10px] font-black px-2.5 py-1 rounded-full uppercase ${
-                              attempt.grades[0].status === 'PUBLISHED' 
+                            <span className={`inline-flex items-center gap-1 border text-[10px] font-black px-2.5 py-1 rounded-full uppercase ${attempt.grades[0].status === 'PUBLISHED'
                                 ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800"
                                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                            }`}>
+                              }`}>
                               {attempt.grades[0].status === 'PUBLISHED' ? "Approved" : "Unapproved"}
                             </span>
                           ) : (

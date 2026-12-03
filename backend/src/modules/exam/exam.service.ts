@@ -1224,22 +1224,43 @@ export const createSubjectPaperService = async ({
   readingContent?: string;
   images?: string[];
   imageLabels?: string[];
-  creationMode?: "MANUAL" | "AI" | "OMR";
+  creationMode?: "MANUAL" | "AI" | "HYBRID" | "OMR";
   category?: string;
 }) => {
+  // Verify teacherId actually exists in Teacher table so an Admin ID never causes a P2003 FK 500
+  let safeTeacherId: string | null = null;
+  if (teacherId) {
+    const teacherRecord = await prisma.teacher.findUnique({
+      where: { id: teacherId },
+      select: { id: true },
+    });
+    safeTeacherId = teacherRecord?.id || null;
+  }
+
+  const safeSchoolId =
+    schoolId && schoolId !== "default-tenant-id" ? schoolId : null;
+  const safeDuration =
+    durationMinutes !== undefined && durationMinutes !== null && Number.isFinite(Number(durationMinutes))
+      ? Math.round(Number(durationMinutes))
+      : null;
+  const safeCreationMode =
+    creationMode === "AI" || creationMode === "HYBRID" || creationMode === "MANUAL"
+      ? creationMode
+      : "MANUAL";
+
   const createdPaper = await prisma.subjectExamPaper.create({
     data: {
       subjectId: subjectId || null,
-      schoolId: schoolId || null,
-      teacherId: teacherId || null,
+      schoolId: safeSchoolId,
+      teacherId: safeTeacherId,
       title: title || null,
       instructions: instructions || null,
-      durationMinutes: durationMinutes || null,
+      durationMinutes: safeDuration,
       readingContent: readingContent || null,
       images: images || [],
       imageLabels: imageLabels || [],
-      creationMode: (creationMode || "MANUAL") as any,
-      category: category as any || "EXAM",
+      creationMode: safeCreationMode as any,
+      category: (category as any) || "EXAM",
       exams: examId && examId !== 'none' ? {
         create: {
           examId
@@ -1323,12 +1344,19 @@ export const updateSubjectPaperService = async (paperId: string, data: {
     }
   });
 
-  // For exams linked to this paper (especially single-paper exams or direct edits),
-  // synchronize the exam level settings (dates, release dates, departments, class, etc.)
+  // ONLY synchronize paper edits back to parent exam when the parent is a single-paper assessment.
+  // Multi-paper (COMBINED) exams own their own title/settings independently of individual subject papers.
+  const SINGLE_PAPER_CATEGORIES: string[] = ["QUIZ", "CA", "ASSIGNMENT"];
   const linkedExams = updatedPaper.exams || [];
   for (const link of linkedExams) {
     const ex = link.exam;
-    if (ex) {
+    const isParentSinglePaper = Boolean(
+      ex &&
+      ex.mode !== ExamMode.COMBINED &&
+      (SINGLE_PAPER_CATEGORIES.includes(ex.category || "") ||
+        ex.mode === ExamMode.SINGLE_SUBJECT)
+    );
+    if (ex && isParentSinglePaper) {
       const examSyncData: any = {};
       if (data.title && data.title !== ex.title) examSyncData.title = data.title;
       if (data.examDescription !== undefined && data.examDescription !== ex.description) {
@@ -2044,16 +2072,17 @@ export const updateExamService = async (
     },
   });
 
-  // For single paper exams, sync changes to the linked subject paper
+  // ONLY sync exam title/duration/teacher down to linked subject paper for single-paper exams.
+  // Multi-paper (COMBINED) exams MUST NOT overwrite individual subject paper names/durations/teachers
+  // even when only 1 subject paper is currently attached.
   const SINGLE_PAPER_TYPES = ["QUIZ", "CA", "ASSIGNMENT"];
-  const isSingle = (
-    SINGLE_PAPER_TYPES.includes(updatedExam.category || "") ||
-    SINGLE_PAPER_TYPES.includes((updatedExam as any).type || "") ||
-    updatedExam.mode === "SINGLE_SUBJECT" ||
-    (updatedExam.subjectExamPapers && updatedExam.subjectExamPapers.length === 1)
-  );
+  const isMultiPaper = updatedExam.mode === ExamMode.COMBINED;
+  const isSingle =
+    !isMultiPaper &&
+    (SINGLE_PAPER_TYPES.includes(updatedExam.category || "") ||
+      updatedExam.mode === ExamMode.SINGLE_SUBJECT);
 
-  if (isSingle && updatedExam.subjectExamPapers && updatedExam.subjectExamPapers.length > 0) {
+  if (isSingle && updatedExam.subjectExamPapers && updatedExam.subjectExamPapers.length === 1) {
     for (const link of updatedExam.subjectExamPapers) {
       const paper = link.subjectPaper;
       if (!paper) continue;

@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { authenticateToken } from "../../middleware/authMiddleware";
+import { validateZodRequest } from "../../middleware/validateZodRequest";
 import { requireFeatureAccess } from "../subscription-checkers";
+import { createExamSchema } from "./schemas/exam-create.schemas";
 import {
   addAIQuestionsToPaper,
   addManualQuestionsToPaper,
@@ -87,7 +89,7 @@ router.get("/analytics/session", authenticateToken, getSessionExamAnalytics);
 router.get("/", authenticateToken, getExams);
 router.get("/:id", authenticateToken, getExamById);
 router.patch("/:id", authenticateToken, updateExam);
-router.post("/", authenticateToken, createExam);
+router.post("/", authenticateToken, validateZodRequest(createExamSchema), createExam);
 router.post("/:id/papers", authenticateToken, createSubjectPaper);
 router.get("/:id/papers", authenticateToken, getExamPapers);
 router.get("/:id/papers/:paperId", authenticateToken, getSubjectPaperById);

@@ -11,6 +11,7 @@
 - **Start of every session**: Read `STATE.md` in the workspace root. Understand the current focus, blockers, and last completed work before doing anything.
 - **End of every session**: Update `STATE.md` with a dated entry (e.g., `### Wednesday, August 13, 2026`) logging every change made. Use `[x]` checkboxes.
 - `STATE.md` is the system's working memory. Never skip this step.
+- **NEVER clear, truncate, or overwrite `STATE.md`, `AUTH_STATE.md`, or any other documentation file**: Always preserve all existing historical entries and documentation content. Only prepend/insert new dated entries using targeted edits (if a file appears unexpectedly empty on read, stop and check with the user instead of overwriting it).
 - **Subsystem Architecture Gate & Documentation Review (Docs / Non-Regression Protocol)**:
   - To prevent bug fixes in one area from breaking related subsystems:
     1. **Pre-edit Review**: Before touching any subsystem (Authentication, Linking, Social OAuth, Multitenancy, Assessments, Subscriptions), you MUST first review its corresponding documentation in [`docs/README.md`](../docs/README.md) and specific spec:

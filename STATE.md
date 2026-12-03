@@ -1,4 +1,9 @@
 ### Thursday, December 3, 2026
+- [x] **Blackboard & Documentation Preservation Rule (`GEMINI.md`, `.agents/AGENTS.md`)**:
+  - Added an explicit rule to `GEMINI.md` and `.agents/AGENTS.md` prohibiting clearing, truncating, or overwriting `STATE.md`, `AUTH_STATE.md`, or any other documentation file; all historical entries must always be preserved via targeted edits.
+- [x] **Full Backend & Frontend Production Build Verification (Post-Exam Fixes)**:
+  - **Backend**: Compiled TypeScript and resolved path aliases via `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` (skipping `prisma generate` per user instruction) — exited `0`, 0 errors.
+  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) exited `0` (`Compiled successfully in 3.0min`, `Finished TypeScript in 29.9s`, `Generating static pages using 3 workers (211/211) in 50s`, 0 errors).
 - [x] **Full Backend & Frontend Production Build Verification (Post-Exam Day & Ungraduate Features)**:
   - **Backend**: Compiled TypeScript and resolved path aliases via `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` (skipping `prisma generate` per user instruction) — exited `0`, 0 errors.
   - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) exited `0` (`Compiled successfully in 2.6min`, `Finished TypeScript in 3.1min`, `Generating static pages using 3 workers (211/211) in 45s`, including `/dashboard/admin/device-verifications`, 0 errors).
@@ -8201,3 +8206,8 @@ esolveInitiatorIdentity and ormatAdminPosition) to resolve the initiating admin
   - Wired `PENDING_DOWNGRADE` fulfillment into the background scheduler ([subscription-scheduler.service.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/backend/src/modules/subscription/subscription-scheduler.service.ts)) and real-time compliance sync ([subscription-compliance.service.ts](file:///c:/Users/HP/Documents/GitHub/Qefas%20Project/schoolHub/backend/src/modules/subscription/subscription-compliance.service.ts)), ensuring scheduled downgrades automatically take effect at period end.
   - Synchronized `school` table and `schoolSubscription` state on expiration and downgrade.
   - Verified compilation across both backend (`cd backend; npx tsc --noEmit`) and frontend (`cd frontend; npx tsc --noEmit`) with 0 errors.
+
+### Thursday, December 3, 2026
+- [x] **Full Backend & Frontend Production Build Verification**:
+  - **Backend**: Compiled TypeScript and resolved path aliases via `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` (skipping `prisma generate` per user instruction) — exited `0`, 0 errors.
+  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) exited `0` (`Compiled successfully in 3.0min`, `Finished TypeScript in 29.9s`, `Generating static pages using 3 workers (211/211) in 50s`, 0 errors).

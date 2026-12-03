@@ -186,35 +186,22 @@ export const getSubjectPaperById = async (req: Request, res: Response) => {
   }
 };
 
-export const createExam = async (req: Request, res: Response) => {
-  try {
-    if (!req.user || ![UserRole.ADMIN, UserRole.TEACHER].includes(req.user.userType)) {
-      return res.status(403).json({
-        success: false,
-        message: "Only admins and teachers can create exams",
-      });
-    }
-
-    const data = await createExamService(req.body);
-
-    return res.status(201).json({
-      success: true,
-      message: "Exam created successfully",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error, "exam.createExam");
-  }
-};
+export { createExam } from "./controllers/exam-create.controller";
 
 export const createSubjectPaper = async (req: Request, res: Response) => {
   try {
     const { subjectId, teacherId: bodyTeacherId, title, instructions, durationMinutes, readingContent, schoolId: bodySchoolId, creationMode, category } = req.body;
 
     const isPersonal = (bodySchoolId as string) === req.user?.id;
-    const schoolId = isPersonal ? null : (bodySchoolId || req.user?.schoolId);
-    // Security: If teacher, always use their own id as teacherId
-    const teacherId = req.user?.userType === UserRole.TEACHER ? req.user.id : bodyTeacherId;
+    const rawSchoolId = bodySchoolId && bodySchoolId !== "default-tenant-id" ? bodySchoolId : req.user?.schoolId;
+    const schoolId = isPersonal ? null : (rawSchoolId && rawSchoolId !== "default-tenant-id" ? rawSchoolId : null);
+    // Security: If teacher, always use their own id as teacherId; if admin, never pass admin's own id as teacherId
+    const teacherId =
+      req.user?.userType === UserRole.TEACHER
+        ? req.user.id
+        : bodyTeacherId && bodyTeacherId !== req.user?.id
+          ? bodyTeacherId
+          : undefined;
 
     if (!req.params.id && !schoolId && !isPersonal) {
       throw new Error("schoolId is required for standalone papers");

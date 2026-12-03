@@ -45,7 +45,10 @@ export default function AdminCreateExamModal({
 }: AdminCreateExamModalProps) {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const schoolId = user?.schools?.[0]?.schoolId || (user as any)?.defaultTenantId;
+  const rawTenant = (user as { defaultTenantId?: string } | null)?.defaultTenantId;
+  const schoolId =
+    user?.schools?.[0]?.schoolId ||
+    (rawTenant && rawTenant !== 'default-tenant-id' ? rawTenant : undefined);
 
   const isMultiPaperMode = (mode: string) => mode === 'COMBINED';
 
@@ -91,7 +94,7 @@ export default function AdminCreateExamModal({
   });
 
   // 5. Fetch Sessions
-  const { data: rawSessions, isLoading: isLoadingSessions } = useSessions(schoolId);
+  const { data: rawSessions, isLoading: isLoadingSessions } = useSessions(schoolId || '');
   const sessions = Array.isArray(rawSessions) ? rawSessions : (rawSessions?.data || []);
 
   const {
@@ -146,7 +149,7 @@ export default function AdminCreateExamModal({
         classId: data.classId || undefined,
         departmentIds: data.departmentIds,
         sessionId: data.sessionId || undefined,
-        teacherId: data.teacherId || user?.id,
+        teacherId: data.teacherId || undefined,
         startDate: data.startDate ? new Date(data.startDate).toISOString() : undefined,
         resultReleaseAt: data.resultReleaseAt ? new Date(data.resultReleaseAt).toISOString() : undefined,
         allowImmediateResult: !data.resultReleaseAt,
@@ -161,7 +164,7 @@ export default function AdminCreateExamModal({
           paper = await examService.createSubjectPaper(exam.id, {
             title: data.title,
             subjectId: data.subjectId || null,
-            teacherId: data.teacherId || user?.id,
+            teacherId: data.teacherId || undefined,
             schoolId: schoolId || undefined,
             durationMinutes: data.durationMinutes,
             totalMarks: data.totalMarks,

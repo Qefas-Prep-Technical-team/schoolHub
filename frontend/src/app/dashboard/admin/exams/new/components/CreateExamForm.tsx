@@ -216,8 +216,11 @@ export default function CreateExamForm() {
 
 
 
-  // Set school automatically and securely from auth context
-  const activeSchoolId = (user as any)?.schools?.[0]?.schoolId || (user as any)?.defaultTenantId;
+  // Set school automatically and securely from auth context (never use placeholder default-tenant-id)
+  const rawTenantId = (user as { defaultTenantId?: string } | null)?.defaultTenantId;
+  const activeSchoolId =
+    (user as { schools?: { schoolId?: string }[] } | null)?.schools?.[0]?.schoolId ||
+    (rawTenantId && rawTenantId !== "default-tenant-id" ? rawTenantId : undefined);
   useEffect(() => {
     if (activeSchoolId && !watchedSchoolId) {
       setValue("schoolId", activeSchoolId);
@@ -265,6 +268,11 @@ export default function CreateExamForm() {
       const payload = {
         ...data,
         description: data.description || "",
+        schoolId: data.schoolId && data.schoolId !== "default-tenant-id" ? data.schoolId : undefined,
+        classId: data.classId || undefined,
+        sessionId: data.sessionId || undefined,
+        subjectId: data.subjectId || undefined,
+        teacherId: data.teacherId || undefined,
         startDate: data.startDate || undefined,
         endDate: data.endDate || undefined,
         resultReleaseAt: !data.allowImmediateResult && data.resultReleaseAt ? data.resultReleaseAt : undefined,
