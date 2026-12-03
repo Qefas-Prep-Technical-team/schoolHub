@@ -32,6 +32,7 @@ import { useLogoutMutation } from '@/app/(auth)/login/services/use-auth-mutation
 import { useTheme } from 'next-themes';
 import Image from 'next/image';
 import ChangePasswordModal from '@/components/auth/ChangePasswordModal';
+import { usePasswordStatus } from '@/lib/api/hooks/usePasswordStatus';
 import DeviceSessions from '@/components/DeviceSessions';
 import TwoFactorSetup from '@/components/auth/TwoFactorSetup';
 import DeactivateAccountSection from '@/components/auth/DeactivateAccountSection';
@@ -56,6 +57,7 @@ interface TeacherProfileData {
 
 export default function TeacherSettingsPage() {
     const router = useRouter();
+    const { hasPassword } = usePasswordStatus();
     const { theme: currentTheme, setTheme } = useTheme();
     const { data: rawProfile, isLoading: isProfileLoading } = useTeacherProfile();
     const profile = rawProfile as TeacherProfileData | undefined;
@@ -378,12 +380,23 @@ export default function TeacherSettingsPage() {
                                 <CardContent className="p-5 sm:p-6">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/50 border border-slate-100 dark:border-zinc-800 gap-4">
                                         <div className="space-y-1">
-                                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Account Password</h4>
-                                            <p className="text-xs text-slate-500 dark:text-zinc-400">Change your password to maintain rigorous account security.</p>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Account Password</h4>
+                                                {!hasPassword && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                                        Not Set
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                                                {hasPassword
+                                                    ? 'Change your password to maintain rigorous account security.'
+                                                    : 'You signed up with social login. Set a password to also sign in with your email and password.'}
+                                            </p>
                                         </div>
-                                        <ChangePasswordModal>
+                                        <ChangePasswordModal hasPasswordOverride={hasPassword}>
                                             <Button className="shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm px-5 h-11 sm:h-10 shadow-sm w-full sm:w-auto">
-                                                Change Password
+                                                {hasPassword ? 'Change Password' : 'Set Password'}
                                             </Button>
                                         </ChangePasswordModal>
                                     </div>

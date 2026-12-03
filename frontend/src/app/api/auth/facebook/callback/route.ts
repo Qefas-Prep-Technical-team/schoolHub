@@ -78,13 +78,13 @@ export async function GET(request: NextRequest) {
 
   // 5. Fetch profile from Facebook Graph API (public_profile and email)
   let profile: { id?: string; name?: string; email?: string } = {};
+  const facebookAccessToken = tokens.accessToken();
   try {
-    const accessToken = tokens.accessToken();
     const fbResponse = await fetch(
       "https://graph.facebook.com/me?fields=id,name,email",
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${facebookAccessToken}`,
         },
       }
     );
@@ -126,6 +126,7 @@ export async function GET(request: NextRequest) {
     // Store pending social profile in a secure, short-lived HTTP-only cookie
     const pendingPayload = JSON.stringify({
       facebookId: profile.id,
+      facebookAccessToken,
       name: profile.name || "",
       role: storedRole,
     });
@@ -168,6 +169,7 @@ export async function GET(request: NextRequest) {
     const res = await axios.post(
       `${backendUrl}/auth/facebook`,
       {
+        facebookAccessToken,
         facebookId: profile.id,
         email: profile.email,
         name: profile.name || profile.email.split("@")[0],

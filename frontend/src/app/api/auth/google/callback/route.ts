@@ -132,6 +132,7 @@ export async function GET(request: NextRequest) {
     const googleTimezone = request.cookies.get("google_client_timezone")?.value || "";
 
     const res = await axios.post(`${backendUrl}/auth/google`, {
+      googleIdToken: idToken,
       googleId: claims.sub,
       email: claims.email,
       name: claims.name || claims.email.split("@")[0],

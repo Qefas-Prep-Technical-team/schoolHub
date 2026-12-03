@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/lib/hooks/useToast';
 import DeviceSessions from '@/components/DeviceSessions';
 import ChangePasswordModal from '@/components/auth/ChangePasswordModal';
+import { usePasswordStatus } from '@/lib/api/hooks/usePasswordStatus';
 import TwoFactorSetup from '@/components/auth/TwoFactorSetup';
 import DeactivateAccountSection from '@/components/auth/DeactivateAccountSection';
 import { useParentChildren } from '@/lib/api/hooks/useParentChildren';
@@ -52,6 +53,7 @@ import { HeaderTooltip } from '@/app/dashboard/parent/components/dashboard/Heade
 
 export default function ParentSettingsPage() {
   const { user, updateUser } = useAuthStore();
+  const { hasPassword } = usePasswordStatus();
   const { mutate: updateProfile, isPending: isUpdating } = useUpdateParentProfile();
   const { theme, setTheme } = useTheme();
   const toast = useToast();
@@ -514,12 +516,23 @@ export default function ParentSettingsPage() {
             <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 sm:p-5 gap-3 sm:gap-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
                 <div className="space-y-0.5">
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Account Password</h4>
-                  <p className="text-[11px] sm:text-xs text-slate-500">Update your password to defend against credential compromise.</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Account Password</h4>
+                    {!hasPassword && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        Not Set
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                    {hasPassword
+                      ? 'Update your password to defend against credential compromise.'
+                      : 'You signed up with social login. Set a password to also sign in with your email and password.'}
+                  </p>
                 </div>
-                <ChangePasswordModal>
+                <ChangePasswordModal hasPasswordOverride={hasPassword}>
                   <Button className="w-full sm:w-auto h-9 sm:h-10 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold rounded-xl shadow-xs">
-                    Change Password
+                    {hasPassword ? 'Change Password' : 'Set Password'}
                   </Button>
                 </ChangePasswordModal>
               </div>

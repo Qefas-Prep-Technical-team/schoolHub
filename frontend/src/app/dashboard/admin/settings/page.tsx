@@ -33,6 +33,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import DeviceSessions from '@/components/DeviceSessions';
 import ChangePasswordModal from '@/components/auth/ChangePasswordModal';
+import { usePasswordStatus } from '@/lib/api/hooks/usePasswordStatus';
 import TwoFactorSetup from '@/components/auth/TwoFactorSetup';
 import DeactivateAccountSection from '@/components/auth/DeactivateAccountSection';
 import ImageUpload from '@/components/reusable/ImageUpload';
@@ -43,6 +44,7 @@ import { apiClient } from '@/lib/api/client';
 
 export default function SettingsPage() {
     const { user, updateUser } = useAuthStore();
+    const { hasPassword } = usePasswordStatus();
     const schoolId = user?.schools?.[0]?.schoolId || user?.tenantId || '';
 
     const { data: sessionsResponse } = useSessions(schoolId);
@@ -500,17 +502,26 @@ export default function SettingsPage() {
                             <CardDescription>Manage your login credentials.</CardDescription>
                         </CardHeader>
                         <CardContent className="p-6">
-                            <div className="flex items-center justify-between p-5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
                                 <div className="space-y-1">
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex items-center gap-2 flex-wrap">
                                         <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Account Password</h4>
-                                        <TooltipProvider><Tooltip delayDuration={300}><TooltipTrigger asChild><button type="button" className="text-slate-400 hover:text-blue-500 focus:outline-none"><Info size={14} /></button></TooltipTrigger><TooltipContent side="top" className="max-w-xs p-3 text-sm leading-relaxed bg-slate-900 text-white dark:bg-slate-800 border-none shadow-xl">Update the password used to access your account.</TooltipContent></Tooltip></TooltipProvider>
+                                        {!hasPassword && (
+                                            <Badge variant="outline" className="text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800">
+                                                Not Set
+                                            </Badge>
+                                        )}
+                                        <TooltipProvider><Tooltip delayDuration={300}><TooltipTrigger asChild><button type="button" className="text-slate-400 hover:text-blue-500 focus:outline-none"><Info size={14} /></button></TooltipTrigger><TooltipContent side="top" className="max-w-xs p-3 text-sm leading-relaxed bg-slate-900 text-white dark:bg-slate-800 border-none shadow-xl">Set or update the password used to access your account.</TooltipContent></Tooltip></TooltipProvider>
                                     </div>
-                                    <p className="text-xs font-medium text-slate-500">Change your password to ensure account security.</p>
+                                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                        {hasPassword
+                                            ? 'Change your password to ensure account security.'
+                                            : 'You signed up with social login. Set a password to also sign in with your email and password.'}
+                                    </p>
                                 </div>
-                                <ChangePasswordModal>
-                                    <Button className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 h-9 shadow-sm">
-                                        Change Password
+                                <ChangePasswordModal hasPasswordOverride={hasPassword}>
+                                    <Button className="shrink-0 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 h-9 shadow-sm">
+                                        {hasPassword ? 'Change Password' : 'Set Password'}
                                     </Button>
                                 </ChangePasswordModal>
                             </div>

@@ -93,6 +93,8 @@ export const googleAuth = async (req: Request, res: Response) => {
           studentCode: user.studentCode || undefined,
           parentCode: user.parentCode || undefined,
           plan: user.plan || undefined,
+          hasPassword: Boolean(user.password),
+          authProvider: user.authProvider || "GOOGLE",
         },
         accessToken: accessToken || token,
         refreshToken,

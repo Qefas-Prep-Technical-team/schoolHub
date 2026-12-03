@@ -55,8 +55,8 @@ import {
   completePasswordResetSchema,
   googleAuthSchema,
   facebookAuthSchema,
-  changePasswordSchema,
 } from "./auth.validation";
+import { changePasswordSchema } from "./schemas/password-change.schemas";
 import { getStudentByCode, linkChildToParent } from "./auth.service";
 import { authRateLimiter, loginRateLimiter } from "../../middleware/rateLimiter";
 
@@ -130,7 +130,7 @@ router.post(
   "/password/change",
   authenticateToken,
   authRateLimiter,
-  validateRequest(changePasswordSchema),
+  validateZodRequest(changePasswordSchema),
   changePassword
 );
 

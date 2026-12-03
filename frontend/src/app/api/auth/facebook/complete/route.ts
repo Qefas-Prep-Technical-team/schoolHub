@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let pending: { facebookId?: string; name?: string; role?: string } = {};
+    let pending: { facebookId?: string; facebookAccessToken?: string; name?: string; role?: string } = {};
     try {
       pending = JSON.parse(rawPending);
     } catch {
@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
     const mappedRole = roleMapping[(pending.role || "student").toLowerCase()] || "STUDENT";
 
     const res = await axios.post(`${backendUrl}/auth/facebook`, {
+      facebookAccessToken: pending.facebookAccessToken,
       facebookId: pending.facebookId,
       email,
       name: pending.name || email.split("@")[0],

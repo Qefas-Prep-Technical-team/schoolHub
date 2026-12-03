@@ -47,6 +47,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DeviceSessions from "@/components/DeviceSessions";
 import ChangePasswordModal from "@/components/auth/ChangePasswordModal";
+import { usePasswordStatus } from "@/lib/api/hooks/usePasswordStatus";
 import TwoFactorSetup from '@/components/auth/TwoFactorSetup';
 import DeactivateAccountSection from "@/components/auth/DeactivateAccountSection";
 import Image from 'next/image';
@@ -72,6 +73,7 @@ interface EnrolledClassItem {
 export default function StudentSettingsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const { hasPassword } = usePasswordStatus();
   const [selectedDept, setSelectedDept] = useState<string>("");
   const [selectedLevel, setSelectedLevel] = useState<string>("");
   const router = useRouter();
@@ -569,12 +571,23 @@ export default function StudentSettingsPage() {
                 <CardContent className="p-5 sm:p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200/80 dark:border-zinc-800 gap-4">
                     <div className="space-y-0.5">
-                      <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Primary Password</h4>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">Last changed recently. Minimum 8 characters required.</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Primary Password</h4>
+                        {!hasPassword && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            Not Set
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {hasPassword
+                          ? "Minimum 8 characters with uppercase, lowercase, number, and symbol."
+                          : "You signed up with social login. Set a password to also sign in with your email and password."}
+                      </p>
                     </div>
-                    <ChangePasswordModal>
+                    <ChangePasswordModal hasPasswordOverride={hasPassword}>
                       <Button className="shrink-0 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs px-5 h-10 shadow-md shadow-pink-500/20 cursor-pointer">
-                        Change Password
+                        {hasPassword ? "Change Password" : "Set Password"}
                       </Button>
                     </ChangePasswordModal>
                   </div>

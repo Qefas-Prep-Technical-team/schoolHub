@@ -71,6 +71,14 @@ When a new user completes OAuth:
 
 ---
 
+## 5. Recent Updates (Thursday, December 3, 2026)
+- **Direct Provider Token Verification on Web OAuth Callbacks**:
+  - `frontend/src/app/api/auth/google/callback/route.ts` now forwards the Google-signed `googleIdToken` (`tokens.idToken()`) to `POST /api/auth/google`, allowing `verifyGoogleIdTokenMiddleware` to verify the token directly against `GOOGLE_CLIENT_ID`/`AUTH_GOOGLE_ID` even when `INTERNAL_AUTH_SECRET` is not configured.
+  - `frontend/src/app/api/auth/facebook/callback/route.ts` and `facebook/complete/route.ts` now forward `facebookAccessToken` to `POST /api/auth/facebook`, and `verifyFacebookAccessTokenMiddleware` preserves user-supplied `email` when Facebook's Graph API omits email.
+- **Setting a Password on Google/Facebook-Registered Accounts**:
+  - `GET /api/auth/me` (`get-me.service.ts`) and `POST /api/auth/google` (`google-auth.controller.ts`) now expose `hasPassword` and `authProvider`.
+  - `POST /api/auth/password/change` (`password-change.service.ts` + Zod `password-change.schemas.ts`) now permits OAuth users without a password to set an initial password directly from Settings across all 4 roles (Admin, Teacher, Student, Parent) without entering a current password, while retaining Google/Facebook sign-in.
+
 ## 4. Recent Updates (Friday, November 13, 2026)
 - **Session Persistence Across OAuth Redirect & Cross-Origin Token Refresh**:
   - `useAuthStore.initialize()` in `frontend/src/app/(auth)/login/services/auth-store.ts` no longer deletes `Cookies.get("token")` while unauthenticated so `AppInitializer` does not wipe freshly issued OAuth cookies before `GoogleAuthCallback` mounts.

@@ -132,7 +132,11 @@ export async function verifyFacebookAccessTokenMiddleware(req: Request, res: Res
     req.body = {
       ...req.body,
       facebookId: String(profile.id),
-      email: profile.email ? String(profile.email).toLowerCase() : null,
+      email: profile.email
+        ? String(profile.email).toLowerCase()
+        : req.body.email
+          ? String(req.body.email).toLowerCase()
+          : null,
       name: profile.name || req.body.name || null,
     };
     delete req.body.facebookAccessToken;

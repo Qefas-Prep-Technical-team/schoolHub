@@ -42,6 +42,8 @@ interface User {
   subscriptionPlanId?: string;
   require2FA?: boolean;
   isTwoFactorEnabled?: boolean;
+  hasPassword?: boolean;
+  authProvider?: string;
   tempToken?: string;
   adminRole?: string; // Sub-role for admin users (SCHOOL_OWNER, PRINCIPAL, REGISTRAR, etc.)
   isSchoolOwner?: boolean;
