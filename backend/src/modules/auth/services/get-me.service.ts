@@ -173,6 +173,9 @@ export async function getMeService(
       require2FA: student.isTwoFactorEnabled || false,
       hasPassword: Boolean(student.password),
       authProvider: student.authProvider || "EMAIL",
+      allowSchoolDeviceVerification: Boolean(
+        student.allowSchoolDeviceVerification
+      ),
       studentCode: student.studentCode,
       profileImage: student.profileImage,
       bannerImage: student.bannerImage,

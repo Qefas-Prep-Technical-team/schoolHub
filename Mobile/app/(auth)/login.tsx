@@ -102,9 +102,25 @@ export default function LoginScreen() {
 
     // 2FA enabled: continue on the code screen (web: TwoFactorForm)
     if (payload.require2FA && payload.tempToken) {
+      const rawData = response.data as {
+        allowSchoolDeviceVerification?: boolean;
+        schoolName?: string;
+        data?: { allowSchoolDeviceVerification?: boolean; schoolName?: string };
+      };
+      const allowSchool = Boolean(
+        rawData?.allowSchoolDeviceVerification ??
+          rawData?.data?.allowSchoolDeviceVerification
+      );
+      const schoolName = rawData?.schoolName || rawData?.data?.schoolName || '';
       router.push({
         pathname: '/(auth)/two-factor',
-        params: { tempToken: payload.tempToken, role, email: data.email },
+        params: {
+          tempToken: payload.tempToken,
+          role,
+          email: data.email,
+          schoolVerify: allowSchool ? 'true' : 'false',
+          schoolName,
+        },
       });
       return '2fa';
     }
@@ -122,6 +138,7 @@ export default function LoginScreen() {
       name: displayName(payload.user, data.email),
       // Same rule as the web: admins without a plan go to plan selection
       needsPlan: toAppRole(actualRole) === 'admin' && !payload.user?.plan,
+      examDay: payload.examDay,
     });
     return 'signed-in';
   };
@@ -168,6 +185,8 @@ export default function LoginScreen() {
             requestCode: 'true',
             reason: preAuthToken ? 'device' : 'email',
             preAuthToken,
+            schoolVerify: responseData.allowSchoolDeviceVerification ? 'true' : 'false',
+            schoolName: responseData.schoolName || '',
           },
         });
         return;

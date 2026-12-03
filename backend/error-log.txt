@@ -70110,3 +70110,11 @@ Please make sure your database server is running at `aws-1-eu-west-1.pooler.supa
     at o (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
     at withRetry (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\config\database.ts:148:22)
     at getPublicRoleFeatures (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\platform\support\support.controller.ts:1406:26)
+Error: You are not allowed to view classes in this school
+    at getClassesService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\class\class.service.ts:377:13)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getClasses (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\class\controllers\class-dashboard.controller.ts:18:18)
+Error: You are not allowed to view classes in this school
+    at getClassesService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\class\class.service.ts:377:13)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getClasses (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\class\controllers\class-dashboard.controller.ts:18:18)

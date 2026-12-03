@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { ShieldCheck, BookOpen, GraduationCap, Users } from 'lucide-react-native';
+import { ShieldCheck, BookOpen, GraduationCap, Users, Sparkles, Clock } from 'lucide-react-native';
 import { getRoleTheme, toAppRole, type AppRole } from '@/lib/theme/roleTheme';
 import { showSuccessToast } from '@/lib/utils/toast';
 
@@ -53,12 +53,28 @@ const META: Record<AppRole, { Icon: typeof ShieldCheck; greeting: string; subtit
 
 export default function SigningInScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ role?: string; name?: string; needsPlan?: string }>();
+  const params = useLocalSearchParams<{
+    role?: string;
+    name?: string;
+    needsPlan?: string;
+    examDayTitle?: string;
+    examDayWindow?: string;
+    examDayClass?: string;
+  }>();
   const role = toAppRole(params.role) ?? 'student';
   const theme = getRoleTheme(role);
   const meta = META[role];
   const name = params.name && params.name !== 'User' ? params.name : '';
   const needsPlan = params.needsPlan === '1';
+  const hasExamDay = Boolean(params.examDayTitle);
+  const activeSteps = hasExamDay
+    ? [
+      'Exam Day active — verification bypassed...',
+      'Verifying student credentials...',
+      'Preparing your exam portal...',
+      'Almost there...',
+    ]
+    : meta.steps;
 
   const [progress, setProgress] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
@@ -78,7 +94,7 @@ export default function SigningInScreen() {
         return Math.min(100, prev + inc);
       });
     }, 40);
-    const stepTimer = setInterval(() => setStepIdx((i) => Math.min(i + 1, meta.steps.length - 1)), 600);
+    const stepTimer = setInterval(() => setStepIdx((i) => Math.min(i + 1, activeSteps.length - 1)), 600);
     const done = setTimeout(() => {
       if (navigated.current) return;
       navigated.current = true;
@@ -121,16 +137,44 @@ export default function SigningInScreen() {
 
         <Animated.View
           entering={FadeInDown.delay(280).duration(400)}
-          style={[styles.badge, { borderColor: theme.accent + '55', backgroundColor: theme.accent + '1f' }]}
+          style={styles.badgeRow}
         >
-          <Text style={[styles.badgeText, { color: theme.light }]}>{theme.label} Portal</Text>
+          <View
+            style={[styles.badge, { borderColor: theme.accent + '55', backgroundColor: theme.accent + '1f' }]}
+          >
+            <Text style={[styles.badgeText, { color: theme.light }]}>{theme.label} Portal</Text>
+          </View>
+          {hasExamDay && (
+            <View style={styles.examDayBadge}>
+              <Sparkles size={12} color="#6ee7b7" />
+              <Text style={styles.examDayBadgeText}>Exam Day Active</Text>
+            </View>
+          )}
         </Animated.View>
+
+        {hasExamDay && (
+          <Animated.View entering={FadeInDown.delay(320).duration(400)} style={styles.examDayCard}>
+            <Text style={styles.examDayTitle} numberOfLines={1}>
+              {params.examDayTitle}
+            </Text>
+            <View style={styles.examDayMetaRow}>
+              <Clock size={12} color="#6ee7b7" />
+              <Text style={styles.examDayMetaText}>
+                {params.examDayWindow}
+                {params.examDayClass ? ` • ${params.examDayClass}` : ''}
+              </Text>
+            </View>
+            <Text style={styles.examDaySub}>
+              Device verification bypassed for this exam period
+            </Text>
+          </Animated.View>
+        )}
 
         <View style={styles.track}>
           <View style={[styles.bar, { width: `${progress}%`, backgroundColor: theme.accent, boxShadow: `0 0 10px ${theme.accent}66` }]} />
         </View>
         <Animated.Text key={stepIdx} entering={FadeIn.duration(250)} style={styles.step}>
-          {meta.steps[stepIdx]}
+          {activeSteps[stepIdx]}
         </Animated.Text>
       </Animated.View>
     </View>
@@ -146,8 +190,16 @@ const styles = StyleSheet.create({
   iconTile: { width: 80, height: 80, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   greeting: { fontFamily: 'LexendBlack', fontSize: 24, color: '#ffffff', textAlign: 'center', letterSpacing: -0.5, marginBottom: 8 },
   subtitle: { fontFamily: 'Lexend', fontSize: 14, color: '#94a3b8', textAlign: 'center', marginBottom: 18 },
-  badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginBottom: 32 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: 20 },
+  badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   badgeText: { fontFamily: 'LexendBlack', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase' },
+  examDayBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.45)', backgroundColor: 'rgba(16, 185, 129, 0.2)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  examDayBadgeText: { fontFamily: 'LexendBlack', fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', color: '#6ee7b7' },
+  examDayCard: { width: '90%', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.35)', backgroundColor: 'rgba(6, 78, 59, 0.45)', paddingHorizontal: 14, paddingVertical: 10, marginBottom: 20, gap: 4 },
+  examDayTitle: { fontFamily: 'LexendBold', fontSize: 13, color: '#a7f3d0' },
+  examDayMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  examDayMetaText: { fontFamily: 'Lexend', fontSize: 11, color: '#6ee7b7' },
+  examDaySub: { fontFamily: 'Lexend', fontSize: 10, color: '#94a3b8' },
   track: { width: '80%', height: 4, borderRadius: 2, backgroundColor: '#1e293b', overflow: 'hidden', marginBottom: 14 },
   bar: { height: 4, borderRadius: 2 },
   step: { fontFamily: 'Lexend', fontSize: 12, color: '#64748b' },

@@ -12,20 +12,31 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useColorScheme } from 'nativewind';
-import { Smartphone, Mail, ArrowLeft, ArrowRight } from 'lucide-react-native';
+import { Smartphone, Mail, ArrowLeft, ArrowRight, School } from 'lucide-react-native';
 import { apiClient } from '@/lib/api/client';
 import { CodeInput } from '@/components/auth/CodeInput';
+import { SchoolVerificationWaitView } from '@/components/auth/SchoolVerificationWaitView';
+import type { CompleteSchoolVerificationResponse } from '@/lib/api/services/deviceVerificationService';
 import { completeSignIn, displayName, readAuthPayload } from '@/lib/auth/session';
 import { getAuthBackground, getRoleTheme, toAppRole } from '@/lib/theme/roleTheme';
 import { showErrorToast, showSuccessToast } from '@/lib/utils/toast';
 
-type Method = 'app' | 'email';
+type Method = 'app' | 'email' | 'school';
 
 export default function TwoFactorScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tempToken?: string; role?: string; email?: string }>();
+  const params = useLocalSearchParams<{
+    tempToken?: string;
+    role?: string;
+    email?: string;
+    schoolVerify?: string;
+    schoolName?: string;
+  }>();
   const tempToken = params.tempToken ?? '';
   const role = toAppRole(params.role) ?? 'student';
+  const canUseSchoolVerify =
+    role === 'student' && Boolean(tempToken) && params.schoolVerify === 'true';
+  const schoolName = params.schoolName || undefined;
   const theme = getRoleTheme(role);
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -92,6 +103,22 @@ export default function TwoFactorScreen() {
     if (value.length === 6) verify(value);
   };
 
+  const handleSchool2FAApproved = async (
+    res: CompleteSchoolVerificationResponse
+  ) => {
+    const resData = res.data;
+    if (!resData?.accessToken) {
+      router.replace('/(auth)/login');
+      return;
+    }
+    await completeSignIn({
+      accessToken: resData.accessToken,
+      refreshToken: resData.refreshToken,
+      role: resData.userRole || 'STUDENT',
+      name: displayName(resData.user, params.email),
+    });
+  };
+
   const backToLogin = () => router.replace('/(auth)/login');
 
   const isApp = method === 'app';
@@ -116,6 +143,22 @@ export default function TwoFactorScreen() {
             <ArrowLeft size={20} color={isDark ? "#ffffff" : "#0f172a"} />
           </Pressable>
 
+          {method === 'school' && canUseSchoolVerify ? (
+            <Animated.View key="school" entering={FadeIn.duration(250)}>
+              <SchoolVerificationWaitView
+                preAuthToken={tempToken}
+                schoolName={schoolName}
+                authContext="TWO_FACTOR"
+                onApprovedComplete={handleSchool2FAApproved}
+                onSwitchToEmailOtp={() => switchMethod('email')}
+              />
+              <Pressable onPress={() => switchMethod('app')} style={[styles.linkRow, { marginTop: 12 }]}>
+                <Text style={[styles.switchText, { color: accent }]}>
+                  Use Authenticator App Instead
+                </Text>
+              </Pressable>
+            </Animated.View>
+          ) : (
           <Animated.View key={method} entering={FadeIn.duration(250)}>
             <View style={[styles.iconTile, { backgroundColor: isDark ? theme.deep + '99' : theme.soft, borderColor: isDark ? theme.deep : theme.border }]}>
               <Icon size={26} color={accent} />
@@ -166,12 +209,28 @@ export default function TwoFactorScreen() {
               </Text>
             </Pressable>
 
+            {canUseSchoolVerify && (
+              <Pressable
+                onPress={() => switchMethod('school')}
+                style={[
+                  styles.linkRow,
+                  { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+                ]}
+              >
+                <School size={15} color="#db2777" />
+                <Text style={[styles.switchText, { color: '#db2777' }]}>
+                  Use School Verification Instead
+                </Text>
+              </Pressable>
+            )}
+
             <Pressable onPress={backToLogin} style={styles.linkRow}>
               <Text className="text-slate-500 dark:text-slate-400" style={styles.cancelText}>
                 Cancel & Back to Login
               </Text>
             </Pressable>
           </Animated.View>
+          )}
         </KeyboardAwareScrollView>
       </SafeAreaView>
     </LinearGradient>

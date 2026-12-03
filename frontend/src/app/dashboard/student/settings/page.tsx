@@ -48,6 +48,7 @@ import { Label } from "@/components/ui/label";
 import DeviceSessions from "@/components/DeviceSessions";
 import ChangePasswordModal from "@/components/auth/ChangePasswordModal";
 import { usePasswordStatus } from "@/lib/api/hooks/usePasswordStatus";
+import { SchoolDeviceAccessCard } from "./components/SchoolDeviceAccessCard";
 import TwoFactorSetup from '@/components/auth/TwoFactorSetup';
 import DeactivateAccountSection from "@/components/auth/DeactivateAccountSection";
 import Image from 'next/image';
@@ -616,6 +617,18 @@ export default function StudentSettingsPage() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Allow Device Access Through School */}
+            <SchoolDeviceAccessCard
+              isEnabled={Boolean(
+                (profile as { allowSchoolDeviceVerification?: boolean } | undefined)
+                  ?.allowSchoolDeviceVerification ??
+                  user?.allowSchoolDeviceVerification ??
+                  false
+              )}
+              hasSchool={hasSchool}
+              schoolName={profile?.school?.name}
+            />
 
             {/* Device Sessions Ledger */}
             <DeviceSessions />

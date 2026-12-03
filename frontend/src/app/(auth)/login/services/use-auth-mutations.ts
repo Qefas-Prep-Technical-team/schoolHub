@@ -81,7 +81,19 @@ export const useLoginMutation = () => {
         if (response.require2FA || (response.data && response.data.require2FA)) {
           // Trigger 2FA flow without setting isAuthenticated to true
           const tempToken = response.tempToken || (response.data && response.data.tempToken);
-          setPending2FA({ ...variables, require2FA: true, tempToken } as any);
+          const allowSchoolDeviceVerification = Boolean(
+            response.allowSchoolDeviceVerification ??
+              response.data?.allowSchoolDeviceVerification
+          );
+          const schoolName =
+            response.schoolName || response.data?.schoolName || undefined;
+          setPending2FA({
+            ...variables,
+            require2FA: true,
+            tempToken,
+            allowSchoolDeviceVerification,
+            schoolName,
+          } as any);
           return;
         }
 
@@ -131,7 +143,12 @@ export const useLoginMutation = () => {
         }
 
         setHasCompletedOnboarding(true);
-        setTransitioning(true, actualRole, userWithType.name);
+        setTransitioning(
+          true,
+          actualRole,
+          userWithType.name,
+          response.data.examDay ?? null
+        );
 
         setTimeout(() => {
           setTransitioning(false);
@@ -153,14 +170,28 @@ export const useLoginMutation = () => {
         info("Redirection to verification page for account verification.");
 
         const preAuthToken = error.response?.data?.preAuthToken;
+        const allowSchoolVerify = Boolean(error.response?.data?.allowSchoolDeviceVerification);
+        const schoolName = error.response?.data?.schoolName || "";
         const isDeviceCheck = Boolean(preAuthToken);
         if (preAuthToken) {
           sessionStorage.setItem("preAuthToken", preAuthToken);
         }
+        if (allowSchoolVerify) {
+          sessionStorage.setItem("allowSchoolDeviceVerification", "true");
+          if (schoolName) {
+            sessionStorage.setItem("schoolDeviceVerificationName", schoolName);
+          }
+        } else {
+          sessionStorage.removeItem("allowSchoolDeviceVerification");
+          sessionStorage.removeItem("schoolDeviceVerificationName");
+        }
 
         const reasonQuery = isDeviceCheck ? "&reason=device" : "&reason=email";
+        const schoolQuery = allowSchoolVerify
+          ? `&schoolVerify=true${schoolName ? `&schoolName=${encodeURIComponent(schoolName)}` : ""}`
+          : "";
         router.push(
-          `/verification?email=${encodeURIComponent(variables.email)}&userType=${variables.userType}&requestCode=true${reasonQuery}`,
+          `/verification?email=${encodeURIComponent(variables.email)}&userType=${variables.userType}&requestCode=true${reasonQuery}${schoolQuery}`,
         );
         return;
       }

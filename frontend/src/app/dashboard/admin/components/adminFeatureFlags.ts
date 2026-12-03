@@ -6,6 +6,7 @@ export const ADMIN_FEATURE_FLAGS = {
   team: true,
   teachers: true,
   students: true,
+  deviceVerifications: true,
   invitations: true,
   classes: true,
   sessions: true,
@@ -94,6 +95,9 @@ export const ROLE_NAV_PERMISSIONS: Partial<Record<AdminFeatureFlagKey, AdminRole
 
   // Linking hub: owner, principal
   linkingHub: ["SCHOOL_OWNER", "PRINCIPAL"],
+
+  // Student device verification: owner, principal, registrar, support (not accountant)
+  deviceVerifications: ["SCHOOL_OWNER", "PRINCIPAL", "REGISTRAR", "SUPPORT"],
 };
 
 /**

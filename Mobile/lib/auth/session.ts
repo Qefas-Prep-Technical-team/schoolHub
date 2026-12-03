@@ -8,6 +8,16 @@ import { router } from 'expo-router';
 import { setTokens, setUserRole } from './secure-store';
 import { toAppRole, type AppRole } from '../theme/roleTheme';
 
+export interface ExamDayAuthInfo {
+  id: string;
+  title: string;
+  examDate: string;
+  startsAt: string;
+  endsAt: string;
+  schoolName?: string;
+  className?: string | null;
+}
+
 export interface AuthPayload {
   accessToken?: string;
   refreshToken?: string;
@@ -15,6 +25,7 @@ export interface AuthPayload {
   userRole?: string;
   require2FA?: boolean;
   tempToken?: string;
+  examDay?: ExamDayAuthInfo;
 }
 
 /** Backend responses nest the payload as either `data` or `data.data`. */
@@ -28,6 +39,7 @@ export function readAuthPayload(body: any): AuthPayload {
     userRole: pick('userRole') ?? pick('user')?.role,
     require2FA: Boolean(pick('require2FA')),
     tempToken: pick('tempToken'),
+    examDay: pick('examDay'),
   };
 }
 
@@ -42,12 +54,35 @@ export async function completeSignIn(options: {
   name: string;
   /** Admin accounts without a plan are sent to plan selection, like the web. */
   needsPlan?: boolean;
+  examDay?: ExamDayAuthInfo;
 }) {
   const role = toAppRole(options.role) ?? 'student';
   await setTokens(options.accessToken, options.refreshToken || '');
   await setUserRole(role);
+
+  const examDayWindow = options.examDay
+    ? `${new Date(options.examDay.startsAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    })} – ${new Date(options.examDay.endsAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`
+    : '';
+
   router.replace({
     pathname: '/(auth)/signing-in',
-    params: { role, name: options.name, needsPlan: options.needsPlan ? '1' : '0' },
+    params: {
+      role,
+      name: options.name,
+      needsPlan: options.needsPlan ? '1' : '0',
+      ...(options.examDay
+        ? {
+          examDayTitle: options.examDay.title,
+          examDayWindow,
+          examDayClass: options.examDay.className || '',
+        }
+        : {}),
+    },
   });
 }

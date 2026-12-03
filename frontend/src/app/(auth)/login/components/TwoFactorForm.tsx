@@ -1,19 +1,61 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAuthStore } from "../services/auth-store";
 import { useLogin2FAMutation, useSend2FAEmailMutation } from "../services/use-auth-mutations";
 import { Button } from "@/components/ui/button";
-import { Loader2, ShieldCheck, Mail, ArrowLeft, KeyRound, Smartphone } from "lucide-react";
+import { Loader2, ShieldCheck, Mail, ArrowLeft, KeyRound, Smartphone, School } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { SchoolVerificationPanel } from "../../verification/components/SchoolVerificationPanel";
+import type { CompleteSchoolVerificationResponse } from "@/lib/api/services/deviceVerificationService";
 
 export default function TwoFactorForm() {
+  const router = useRouter();
   const [appCode, setAppCode] = useState("");
   const [emailCode, setEmailCode] = useState("");
   const [isFlipped, setIsFlipped] = useState(false);
+  const [useSchoolVerify, setUseSchoolVerify] = useState(false);
   const [countdown, setCountdown] = useState(0);
   
   const user = useAuthStore((state) => state.user);
+  const setAuth = useAuthStore((state) => state.setAuth);
+  const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
   const clearAuth = useAuthStore((state) => state.clearAuth);
+
+  const canUseSchoolVerification = Boolean(
+    user?.userType === "STUDENT" && user?.allowSchoolDeviceVerification && user?.tempToken
+  );
+
+  const handleSchool2FAApproved = (response: CompleteSchoolVerificationResponse) => {
+    const resData = response?.data;
+    const token = resData?.accessToken || resData?.token;
+    const userData = resData?.user;
+    if (!token || !userData) return;
+
+    if (typeof window !== "undefined" && resData.refreshToken) {
+      localStorage.setItem("qefas_refresh_token", resData.refreshToken);
+    }
+
+    const pendingRedirect =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("redirect") ||
+          sessionStorage.getItem("pendingJoinRedirect")
+        : null;
+    if (pendingRedirect && typeof window !== "undefined") {
+      sessionStorage.removeItem("pendingJoinRedirect");
+    }
+
+    setAuth(
+      {
+        ...userData,
+        userType: "STUDENT",
+        name: userData.name || user?.name || "Student",
+      },
+      token
+    );
+    setHasCompletedOnboarding(true);
+    router.replace(pendingRedirect || "/dashboard/student");
+  };
   
   const { mutate, isPending } = useLogin2FAMutation();
   const { mutate: sendEmail, isPending: isSendingEmail } = useSend2FAEmailMutation();
@@ -73,6 +115,32 @@ export default function TwoFactorForm() {
   const btnTheme = buttonColors[user?.userType || "USER"] || buttonColors.USER;
   const focusTheme = focusColors[user?.userType || "USER"] || focusColors.USER;
 
+  if (useSchoolVerify && canUseSchoolVerification && user?.tempToken) {
+    return (
+      <div className="p-6">
+        <SchoolVerificationPanel
+          preAuthToken={user.tempToken}
+          schoolName={user.schoolName}
+          authContext="TWO_FACTOR"
+          onApprovedComplete={handleSchool2FAApproved}
+          onSwitchToEmailOtp={() => {
+            setUseSchoolVerify(false);
+            switchToEmail();
+          }}
+        />
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setUseSchoolVerify(false)}
+            className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+          >
+            Back to Authenticator App
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full flex justify-center relative perspective-1000" style={{ perspective: "1000px" }}>
       <div 
@@ -131,6 +199,17 @@ export default function TwoFactorForm() {
               >
                 Use Email Instead
               </button>
+
+              {canUseSchoolVerification && (
+                <button
+                  type="button"
+                  className="w-[85%] h-11 rounded-full font-bold text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => setUseSchoolVerify(true)}
+                >
+                  <School size={16} />
+                  <span>School Verification</span>
+                </button>
+              )}
             </div>
           </form>
 

@@ -12,11 +12,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { apiClient } from '../../lib/api/client';
 import { Button } from '../../components/ui/button';
-import { ArrowLeft, MailCheck, ShieldCheck } from 'lucide-react-native';
+import { ArrowLeft, MailCheck, ShieldCheck, School, Mail } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useColorScheme } from 'nativewind';
 import LottieView from 'lottie-react-native';
 import { CodeInput } from '@/components/auth/CodeInput';
+import { SchoolVerificationWaitView } from '@/components/auth/SchoolVerificationWaitView';
+import type { CompleteSchoolVerificationResponse } from '@/lib/api/services/deviceVerificationService';
 import { completeSignIn, displayName, readAuthPayload } from '@/lib/auth/session';
 import { getAuthBackground, getRoleTheme, toAppRole } from '@/lib/theme/roleTheme';
 import { showErrorToast, showSuccessToast } from '@/lib/utils/toast';
@@ -29,11 +31,20 @@ export default function VerificationScreen() {
     requestCode?: string;
     reason?: string;
     preAuthToken?: string;
+    schoolVerify?: string;
+    schoolName?: string;
   }>();
   const email = params.email ?? '';
   const userType = (params.userType ?? '').toUpperCase();
   const preAuthToken = params.preAuthToken || '';
   const isDevice = params.reason === 'device' || Boolean(preAuthToken);
+  const canUseSchoolVerify =
+    isDevice &&
+    userType === 'STUDENT' &&
+    Boolean(preAuthToken) &&
+    params.schoolVerify === 'true';
+  const schoolName = params.schoolName || undefined;
+  const [verifyMethod, setVerifyMethod] = useState<'email' | 'school'>('email');
 
   const role = toAppRole(userType) ?? 'student';
   const theme = getRoleTheme(role);
@@ -133,6 +144,26 @@ export default function VerificationScreen() {
     if (value.length === 6) handleVerify(value);
   };
 
+  const handleSchoolApprovedComplete = async (
+    res: CompleteSchoolVerificationResponse
+  ) => {
+    const resData = res.data;
+    if (!resData?.accessToken) {
+      router.replace('/(auth)/login');
+      return;
+    }
+    setIsSuccess(true);
+    setTimeout(async () => {
+      await completeSignIn({
+        accessToken: resData.accessToken,
+        refreshToken: resData.refreshToken,
+        role: resData.userRole || 'STUDENT',
+        name: displayName(resData.user, email),
+        needsPlan: false,
+      });
+    }, 1500);
+  };
+
   const backToLogin = () => router.replace('/(auth)/login');
 
   if (!email) {
@@ -210,6 +241,48 @@ export default function VerificationScreen() {
                     </View>
                   )}
 
+                  {canUseSchoolVerify && (
+                    <View className="flex-row p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-800/80 mb-6">
+                      <TouchableOpacity
+                        onPress={() => setVerifyMethod('email')}
+                        className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5 ${
+                          verifyMethod === 'email' ? 'bg-white dark:bg-slate-900' : ''
+                        }`}
+                      >
+                        <Mail size={14} color={verifyMethod === 'email' ? accent : '#64748b'} />
+                        <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          Email Code
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setVerifyMethod('school')}
+                        className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center gap-1.5 ${
+                          verifyMethod === 'school' ? 'bg-pink-600' : ''
+                        }`}
+                      >
+                        <School size={14} color={verifyMethod === 'school' ? '#ffffff' : '#64748b'} />
+                        <Text
+                          className={`text-xs font-bold ${
+                            verifyMethod === 'school'
+                              ? 'text-white'
+                              : 'text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          School Verification
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {verifyMethod === 'school' && canUseSchoolVerify ? (
+                    <SchoolVerificationWaitView
+                      preAuthToken={preAuthToken}
+                      schoolName={schoolName}
+                      authContext="DEVICE"
+                      onApprovedComplete={handleSchoolApprovedComplete}
+                      onSwitchToEmailOtp={() => setVerifyMethod('email')}
+                    />
+                  ) : (
                   <View className="gap-6">
                     <View>
                       <Text className="font-lexend-medium text-sm text-slate-700 dark:text-slate-300 mb-3">
@@ -251,6 +324,7 @@ export default function VerificationScreen() {
                       </Text>
                     </TouchableOpacity>
                   </View>
+                  )}
                 </View>
               )}
             </View>

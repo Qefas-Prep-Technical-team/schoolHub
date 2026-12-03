@@ -21,6 +21,7 @@ import {
   LucideIcon,
   MailPlus,
   Shield,
+  ShieldCheck,
   Folder,
   FileSpreadsheet,
 } from "lucide-react";
@@ -47,6 +48,7 @@ export const adminMenuItems: AdminMenuItem[] = [
   { icon: Shield, label: "Team", href: "/dashboard/admin/team", featureKey: "team", section: "core" },
   { icon: Users, label: "Teachers", href: "/dashboard/admin/teachers", featureKey: "teachers", section: "core" },
   { icon: GraduationCap, label: "Students", href: "/dashboard/admin/students", featureKey: "students", section: "core" },
+  { icon: ShieldCheck, label: "Student Device Verification", href: "/dashboard/admin/device-verifications", featureKey: "deviceVerifications", section: "core" },
   { icon: MailPlus, label: "Invitations", href: "/dashboard/admin/invitations", featureKey: "invitations", section: "core" },
   { icon: CalendarDays, label: "Classes & Timetable", href: "/dashboard/admin/classes", featureKey: "classes", section: "core" },
   { icon: BrainCircuit, label: "Linking Hub", href: "/dashboard/admin/linking", featureKey: "linkingHub", section: "core" },

@@ -10,8 +10,16 @@ import { DashboardTransitionScreen } from "./components/DashboardTransitionScree
 import { PingWrapper } from "@/utils/PingWrapper";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  const { userType, isInitialized, isAuthenticated, hasCompletedOnboarding, isTransitioning, transitionRole, transitionUserName } =
-    useAuthStore() as any; // remove `as any` once you add the property properly
+  const {
+    userType,
+    isInitialized,
+    isAuthenticated,
+    hasCompletedOnboarding,
+    isTransitioning,
+    transitionRole,
+    transitionUserName,
+    transitionExamDay,
+  } = useAuthStore();
 
   const safeType = (userType ?? "").toLowerCase();
 
@@ -79,7 +87,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 animate-in fade-in duration-500">
       <PingWrapper>
         {isTransitioning && transitionRole ? (
-          <DashboardTransitionScreen role={transitionRole} userName={transitionUserName || undefined} />
+          <DashboardTransitionScreen
+            role={transitionRole}
+            userName={transitionUserName || undefined}
+            examDay={transitionExamDay}
+          />
         ) : null}
         {children}
       </PingWrapper>

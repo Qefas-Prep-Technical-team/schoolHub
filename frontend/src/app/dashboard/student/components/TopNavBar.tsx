@@ -28,6 +28,7 @@ import { studentMenuItems } from "./app-sidebar";
 import { STUDENT_FEATURE_FLAGS } from "./studentFeatureFlags";
 
 import GlobalCommandSearch from "@/components/dashboard/GlobalCommandSearch";
+import { ExamDayNavBadge } from "./ExamDayNavBadge";
 
 export default function TopNavBar({
   onToggleSidebar,
@@ -78,6 +79,9 @@ export default function TopNavBar({
       />
 
       <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
+        {/* Live Exam Day Verification Bypass Indicator */}
+        <ExamDayNavBadge />
+
         {/* Quick Actions / QR Code */}
         <button 
           onClick={() => setIsQRModalOpen(true)}

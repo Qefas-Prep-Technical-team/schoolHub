@@ -24,6 +24,14 @@ export default function AdminQuickActionsScreen() {
       route: '/admin-add-student' 
     },
     { 
+      label: 'Student Device Verification', 
+      subtitle: 'Approve lab & quiz logins', 
+      icon: Shield, 
+      color: '#4f46e5', 
+      bg: isDark ? '#312e81' : '#e0e7ff', 
+      route: '/admin-device-verifications' 
+    },
+    { 
       label: 'New Class', 
       subtitle: 'Create classroom section',
       icon: PlusCircle, 

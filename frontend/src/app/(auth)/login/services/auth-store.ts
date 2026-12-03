@@ -44,9 +44,21 @@ interface User {
   isTwoFactorEnabled?: boolean;
   hasPassword?: boolean;
   authProvider?: string;
+  allowSchoolDeviceVerification?: boolean;
+  schoolName?: string;
   tempToken?: string;
   adminRole?: string; // Sub-role for admin users (SCHOOL_OWNER, PRINCIPAL, REGISTRAR, etc.)
   isSchoolOwner?: boolean;
+}
+
+export interface TransitionExamDay {
+  id: string;
+  title: string;
+  examDate: string;
+  startsAt: string;
+  endsAt: string;
+  schoolName?: string;
+  className?: string | null;
 }
 
 interface AuthState {
@@ -60,6 +72,7 @@ interface AuthState {
   isLoggingOut: boolean;
   transitionRole: string | null;
   transitionUserName: string | null;
+  transitionExamDay: TransitionExamDay | null;
   isLogoutModalOpen: boolean;
   setAuth: (user: User, token: string) => void;
   setPending2FA: (user: User) => void;
@@ -67,6 +80,7 @@ interface AuthState {
     isTransitioning: boolean,
     role?: string | null,
     userName?: string | null,
+    examDay?: TransitionExamDay | null,
   ) => void;
   setLoggingOut: (isLoggingOut: boolean) => void;
   setLogoutModalOpen: (isOpen: boolean) => void;
@@ -95,6 +109,7 @@ export const useAuthStore = create<AuthState>()(
       isTransitioning: false,
       transitionRole: null,
       transitionUserName: null,
+      transitionExamDay: null,
       isLogoutModalOpen: false,
 
       isLoggingOut: false,
@@ -142,11 +157,13 @@ export const useAuthStore = create<AuthState>()(
         isTransitioning: boolean,
         role?: string | null,
         userName?: string | null,
+        examDay?: TransitionExamDay | null,
       ) => {
         set({
           isTransitioning,
           transitionRole: role ?? null,
           transitionUserName: userName ?? null,
+          transitionExamDay: isTransitioning ? (examDay ?? null) : null,
         });
       },
 

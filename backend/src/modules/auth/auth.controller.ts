@@ -45,6 +45,12 @@ import { handleError } from "../../utils/error-handler";
 import { PlatformAlertRecipientService } from "../platform/notifications/recipient.service";
 import { clearAuthCookies } from "./services/logout.service";
 import { invalidateSessionCache } from "../../middleware/authMiddleware";
+import { hasActiveSameDaySchoolApproval } from "../device-verification/services/school-verification.service";
+import { resolveStudentActiveSchool } from "../device-verification/services/student-preference.service";
+import {
+  findActiveExamDayForStudent,
+  recordExamDayAccess,
+} from "../device-verification/services/exam-day.service";
 
 // Simple slugify helper (no extra package)
 const slugify = (value: string) =>
@@ -1372,18 +1378,51 @@ export const login = async (req: Request, res: Response) => {
 
     // ========================================
 
-    // 2FA Intercept
-    if (user.isTwoFactorEnabled) {
+    // Extract rich, accurate device and browser information early so 2FA & device gates can use it
+    const deviceInfo = extractDeviceInfo(req);
+
+    // Check if a student has an active same-day school approval or active Exam Day window
+    const [hasSameDaySchoolApproval, activeExamDay] =
+      actualRole === UserRole.STUDENT
+        ? await Promise.all([
+          hasActiveSameDaySchoolApproval(
+            user.id,
+            deviceInfo.deviceModel,
+            deviceInfo.osVersion
+          ),
+          findActiveExamDayForStudent(user.id),
+        ])
+        : [false, null];
+
+    const bypassed2FAViaExamDay = Boolean(
+      user.isTwoFactorEnabled && activeExamDay && !hasSameDaySchoolApproval
+    );
+
+    // 2FA Intercept (skipped if school admin approved today or Exam Day mode is active)
+    if (user.isTwoFactorEnabled && !hasSameDaySchoolApproval && !activeExamDay) {
       const tempToken = jwt.sign(
         { userId: user.id, userType: actualRole },
         process.env.JWT_SECRET || "default_secret",
         { expiresIn: "10m" },
       );
+
+      let allowSchoolDeviceVerification = false;
+      let schoolName: string | undefined;
+      if (actualRole === UserRole.STUDENT && user.allowSchoolDeviceVerification) {
+        const activeSchool = await resolveStudentActiveSchool(user.id);
+        if (activeSchool.schoolId) {
+          allowSchoolDeviceVerification = true;
+          schoolName = activeSchool.schoolName || undefined;
+        }
+      }
+
       return res.status(200).json({
         success: true,
         message: "2FA verification required",
         require2FA: true,
         tempToken,
+        allowSchoolDeviceVerification,
+        ...(schoolName ? { schoolName } : {}),
       });
     }
 
@@ -1392,16 +1431,19 @@ export const login = async (req: Request, res: Response) => {
     const accessToken = generateAccessToken(user.id, actualRole);
     console.log("DEBUG: Access token generated");
 
-    // Extract rich, accurate device and browser information
-    const deviceInfo = extractDeviceInfo(req);
-
     // Device Verification Check
     const isMobileClient = req.headers["x-device-type"] === "mobile";
     const hasValidDeviceCookie = verifyDeviceCookie(req, user.id);
     const locationPermissionGranted = req.headers["x-location-permission"] === "granted";
 
-    // 1. If device is already verified via valid 365-day device cookie, mobile app client, or preAuthToken OTP
-    let isDeviceVerified = isMobileClient || hasValidDeviceCookie || !!preAuthToken;
+    // 1. If device is already verified via valid device cookie, same-day school approval, mobile app client, or preAuthToken OTP
+    const wasDeviceAlreadyTrusted =
+      isMobileClient ||
+      hasValidDeviceCookie ||
+      hasSameDaySchoolApproval ||
+      !!preAuthToken;
+    let isDeviceVerified = wasDeviceAlreadyTrusted || Boolean(activeExamDay);
+    const bypassedDeviceViaExamDay = Boolean(activeExamDay && !wasDeviceAlreadyTrusted);
 
     // 2. Strict Device Verification:
     // Check if the user has any verified recorded sessions in the system
@@ -1440,6 +1482,17 @@ export const login = async (req: Request, res: Response) => {
         process.env.JWT_SECRET || "default_secret",
         { expiresIn: "15m" },
       );
+
+      let allowSchoolDeviceVerification = false;
+      let schoolName: string | undefined;
+      if (actualRole === UserRole.STUDENT && user.allowSchoolDeviceVerification) {
+        const activeSchool = await resolveStudentActiveSchool(user.id);
+        if (activeSchool.schoolId) {
+          allowSchoolDeviceVerification = true;
+          schoolName = activeSchool.schoolName || undefined;
+        }
+      }
+
       return res.status(403).json({
         success: false,
         message: !locationPermissionGranted
@@ -1447,8 +1500,13 @@ export const login = async (req: Request, res: Response) => {
           : "Unrecognized device detected. Verification required.",
         requiresVerification: true,
         preAuthToken: generatedPreAuthToken,
+        allowSchoolDeviceVerification,
+        ...(schoolName ? { schoolName } : {}),
       });
     }
+
+    const isTemporarySchoolLabBypass =
+      bypassedDeviceViaExamDay || (hasSameDaySchoolApproval && !hasValidDeviceCookie);
 
     // Process new device login detection, real-time in-app notification, and security email
     await processNewDeviceLogin({
@@ -1459,12 +1517,40 @@ export const login = async (req: Request, res: Response) => {
       userRole: actualRole,
       deviceInfo,
       isPreAuthVerified: !!preAuthToken,
+      skipPersistentCookie: isTemporarySchoolLabBypass,
     });
+
+    // If this student login used an active Exam Day session, record the audit log.
+    // Intentionally do NOT set a persistent deviceVerified cookie for bypassed lab devices
+    // so turning Exam Day OFF early (or letting it expire) immediately restores strict
+    // unrecognized-device verification on the very next login.
+    if (activeExamDay && actualRole === UserRole.STUDENT) {
+      await recordExamDayAccess({
+        examDay: activeExamDay,
+        studentId: user.id,
+        studentName: user.name || user.email,
+        deviceInfo: {
+          deviceType: deviceInfo.deviceType,
+          deviceModel: deviceInfo.deviceModel,
+          osVersion: deviceInfo.osVersion,
+          ipAddress: deviceInfo.ipAddress,
+          userAgent: req.headers["user-agent"] || undefined,
+        },
+        bypassedDeviceCheck: bypassedDeviceViaExamDay,
+        bypassed2FA: bypassed2FAViaExamDay,
+      });
+    }
+
+    const refreshTokenDeviceInfo = bypassedDeviceViaExamDay
+      ? { ...deviceInfo, deviceModel: `${deviceInfo.deviceModel} (Exam Day)` }
+      : hasSameDaySchoolApproval && !hasValidDeviceCookie
+        ? { ...deviceInfo, deviceModel: `${deviceInfo.deviceModel} (School Verified)` }
+        : deviceInfo;
 
     const refreshToken = await generateRefreshToken(
       user.id,
       actualRole,
-      deviceInfo,
+      refreshTokenDeviceInfo,
     );
     console.log("DEBUG: Refresh token generated and stored");
 
@@ -1560,6 +1646,19 @@ export const login = async (req: Request, res: Response) => {
         userRole: user.role,
         accessToken,
         refreshToken,
+        ...(activeExamDay
+          ? {
+            examDay: {
+              id: activeExamDay.id,
+              title: activeExamDay.title,
+              examDate: activeExamDay.examDate,
+              startsAt: activeExamDay.startsAt.toISOString(),
+              endsAt: activeExamDay.endsAt.toISOString(),
+              schoolName: activeExamDay.schoolName,
+              className: activeExamDay.className,
+            },
+          }
+          : {}),
       };
     } else if (actualRole === UserRole.PARENT) {
       responseData = {

@@ -14,7 +14,7 @@ import {
     ShieldCheck, Clock, ChevronRight, ChevronLeft, Award, UserCheck,
     Building2, Calendar, Hash, User, Activity, TrendingUp,
     Target, BarChart3, PieChart, ShieldAlert, Heart, ThumbsUp, Smile,
-    Trash2, Plus, UserMinus, Info
+    Trash2, Plus, UserMinus, Info, RotateCcw
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
@@ -27,6 +27,7 @@ import { TranscriptModal } from './components/TranscriptModal'
 import { HistoryDetailsModal } from '../components/HistoryDetailsModal'
 import { ExitStudentModal } from '../components/ExitStudentModal'
 import { GraduateStudentModal } from '../components/GraduateStudentModal'
+import { UngraduateStudentModal } from '../components/UngraduateStudentModal'
 import { StudentHistoryTimeline } from '../components/StudentHistoryTimeline'
 import StudentHistoryView from './components/history/StudentHistoryView'
 import AttendanceCalendar from './components/attendance/AttendanceCalendar'
@@ -599,6 +600,7 @@ export default function StudentProfilePage() {
     const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false)
     const [isExitModalOpen, setIsExitModalOpen] = useState(false)
     const [isGraduateModalOpen, setIsGraduateModalOpen] = useState(false)
+    const [isUngraduateModalOpen, setIsUngraduateModalOpen] = useState(false)
     const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false)
     const [selectedHistoryEvent, setSelectedHistoryEvent] = useState<any>(null)
     const [selectedScheduleCell, setSelectedScheduleCell] = useState<{ day: string; hour: string; type: 'attendance' | 'timetable' } | null>(null)
@@ -1229,6 +1231,13 @@ export default function StudentProfilePage() {
     const avatar = student.profileImage || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=2563eb&fontFamily=Arial&fontSize=40&fontWeight=900`
     const isVerified = !!student.verified
     const isGraduated = student.status === 'GRADUATED' || student.status === 'ALUMNI'
+    const graduationHistoryMeta = (
+        student.histories?.find((h) => h.eventType === 'GRADUATED')?.meta as
+            | { classId?: string; className?: string }
+            | undefined
+    )
+    const previousGraduatedClassId = graduationHistoryMeta?.classId || null
+    const previousGraduatedClassName = graduationHistoryMeta?.className || null
 
     const conductScoreVal = behaviourProfile?.conductScore ?? 100
     let conductStrokeColor = '#10b981'
@@ -1332,12 +1341,20 @@ export default function StudentProfilePage() {
                                                 <GraduationCap size={16} /> <span>Graduate Student</span>
                                             </button>
                                         ) : (
-                                            <button
-                                                onClick={() => setIsGraduateModalOpen(true)}
-                                                className="flex-1 md:flex-none px-4 md:px-5 py-3 md:py-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 active:scale-95"
-                                            >
-                                                <Award size={16} /> <span>Graduation Record</span>
-                                            </button>
+                                            <>
+                                                <button
+                                                    onClick={() => setIsGraduateModalOpen(true)}
+                                                    className="flex-1 md:flex-none px-4 md:px-5 py-3 md:py-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-300/40 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                                                >
+                                                    <Award size={16} /> <span>Graduation Record</span>
+                                                </button>
+                                                <button
+                                                    onClick={() => setIsUngraduateModalOpen(true)}
+                                                    className="flex-1 md:flex-none px-4 md:px-5 py-3 md:py-2.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 border border-rose-300/40 text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                                                >
+                                                    <RotateCcw size={16} /> <span>Ungraduate</span>
+                                                </button>
+                                            </>
                                         )}
                                         <button
                                             onClick={() => setIsPromoteModalOpen(true)}
@@ -1441,6 +1458,9 @@ export default function StudentProfilePage() {
                                 <div className="space-y-3">
                                     {[
                                         { label: isGraduated ? 'Graduation Record' : 'Graduate Student', icon: GraduationCap, onClick: () => setIsGraduateModalOpen(true) },
+                                        ...(isGraduated
+                                            ? [{ label: 'Ungraduate Student', icon: RotateCcw, onClick: () => setIsUngraduateModalOpen(true) }]
+                                            : []),
                                         { label: 'Promote Student', icon: TrendingUp, onClick: () => setIsPromoteModalOpen(true) },
                                         { label: 'Issue Transcript', icon: Award, onClick: () => setIsTranscriptModalOpen(true) },
                                         {
@@ -2944,6 +2964,22 @@ export default function StudentProfilePage() {
                     studentCode={studentCode}
                     classNameLabel={classNameLabel}
                     isAlreadyGraduated={isGraduated}
+                    onRequestUngraduate={() => {
+                        setIsGraduateModalOpen(false)
+                        setIsUngraduateModalOpen(true)
+                    }}
+                />
+                {/* ── Ungraduate Student Modal ─────────────────────────────────────── */}
+                <UngraduateStudentModal
+                    isOpen={isUngraduateModalOpen}
+                    onClose={() => setIsUngraduateModalOpen(false)}
+                    studentId={studentId}
+                    studentName={name}
+                    studentAvatar={avatar}
+                    studentCode={studentCode}
+                    schoolId={schoolId}
+                    previousClassId={previousGraduatedClassId}
+                    previousClassName={previousGraduatedClassName}
                 />
                 {/* ── Promote Student Modal ─────────────────────────────────────────── */}
                 <PromoteStudentModal

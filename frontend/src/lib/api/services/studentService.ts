@@ -319,6 +319,21 @@ export const studentService = {
     return response.data;
   },
 
+  ungraduateStudent: async (
+    studentId: string,
+    data?: { classId?: string | null; reason?: string }
+  ): Promise<{ success: boolean; message: string; data?: { student: { id: string; status: string }; restoredClass: { id: string; name: string | null } | null } }> => {
+    const response = await apiClient.post<{
+      success: boolean;
+      message: string;
+      data?: {
+        student: { id: string; status: string };
+        restoredClass: { id: string; name: string | null } | null;
+      };
+    }>(`/students/${studentId}/ungraduate`, data || {});
+    return response.data;
+  },
+
   batchExitStudents: async (data: { studentIds: string[]; exitType: string; exitDate: string; exitReason?: string; exitNotes?: string }): Promise<any> => {
     const response = await apiClient.post("/students/batch-exit", data);
     return response.data;

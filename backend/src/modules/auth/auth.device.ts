@@ -139,6 +139,7 @@ export const processNewDeviceLogin = async ({
   userRole,
   deviceInfo,
   isPreAuthVerified = false,
+  skipPersistentCookie = false,
 }: {
   req: Request;
   res: Response;
@@ -147,6 +148,7 @@ export const processNewDeviceLogin = async ({
   userRole: string;
   deviceInfo: DeviceInfo;
   isPreAuthVerified?: boolean;
+  skipPersistentCookie?: boolean;
 }) => {
   const isMobileClient = req.headers["x-device-type"] === "mobile";
   const hasValidCookie = verifyDeviceCookie(req, userId);
@@ -212,8 +214,9 @@ export const processNewDeviceLogin = async ({
     }
   }
 
-  // Always issue the 365-day persistent device cookie for web clients
-  if (!isMobileClient) {
+  // Issue the 365-day persistent device cookie for web clients unless this was a temporary
+  // school-assisted / Exam Day bypass on a shared lab device
+  if (!isMobileClient && !skipPersistentCookie) {
     setDeviceVerifiedCookie(res, userId, deviceInfo.deviceModel);
   }
 };

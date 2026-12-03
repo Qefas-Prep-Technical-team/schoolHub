@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { showInfoToast, showErrorToast } from '@/lib/utils/toast';
 import { clearTokens, clearUserRole } from '@/lib/auth/secure-store';
 import { useQueryClient } from '@tanstack/react-query';
+import { SchoolDeviceAccessCard } from '@/components/student-settings/SchoolDeviceAccessCard';
 
 export default function SettingsScreen() {
   const { data: profile, isLoading } = useStudentProfile();
@@ -390,6 +391,16 @@ export default function SettingsScreen() {
                 </View>
               </View>
             </View>
+
+            {/* ALLOW DEVICE ACCESS THROUGH SCHOOL */}
+            <SchoolDeviceAccessCard
+              isEnabled={Boolean(
+                (profile as { allowSchoolDeviceVerification?: boolean })
+                  ?.allowSchoolDeviceVerification
+              )}
+              hasSchool={Boolean(profile?.schoolId)}
+              schoolName={profile?.school?.name}
+            />
 
             {/* DEVICE SESSIONS */}
             <View className="p-6 rounded-[2.5rem] bg-white dark:bg-slate-900 shadow-sm border border-slate-100 dark:border-slate-800">

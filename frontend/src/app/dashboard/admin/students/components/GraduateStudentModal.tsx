@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Loader2, GraduationCap, Award, Calendar, Sparkles, CheckCircle2, BookOpen } from "lucide-react";
+import { Loader2, GraduationCap, Award, Calendar, Sparkles, CheckCircle2, BookOpen, RotateCcw } from "lucide-react";
 import { studentService } from "@/lib/api/services/studentService";
 import { toast } from "react-toastify";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ interface GraduateStudentModalProps {
   studentCode?: string;
   classNameLabel?: string;
   isAlreadyGraduated?: boolean;
+  onRequestUngraduate?: () => void;
 }
 
 export function GraduateStudentModal({
@@ -27,6 +28,7 @@ export function GraduateStudentModal({
   studentCode,
   classNameLabel,
   isAlreadyGraduated = false,
+  onRequestUngraduate,
 }: GraduateStudentModalProps) {
   const queryClient = useQueryClient();
   const currentYear = new Date().getFullYear();
@@ -179,29 +181,44 @@ export function GraduateStudentModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 h-11 rounded-xl text-xs font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={graduateMutation.isPending}
-              className="px-6 h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-amber-500/25"
-            >
-              {graduateMutation.isPending ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" /> Processing...
-                </>
-              ) : (
-                <>
-                  <GraduationCap size={16} /> Confirm Graduation
-                </>
-              )}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+            {isAlreadyGraduated && onRequestUngraduate ? (
+              <button
+                type="button"
+                onClick={onRequestUngraduate}
+                disabled={graduateMutation.isPending}
+                className="px-4 h-11 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw size={14} /> Ungraduate
+              </button>
+            ) : (
+              <div />
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 h-11 rounded-xl text-xs font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={graduateMutation.isPending}
+                className="px-6 h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-amber-500/25 cursor-pointer"
+              >
+                {graduateMutation.isPending ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> Processing...
+                  </>
+                ) : (
+                  <>
+                    <GraduationCap size={16} />{" "}
+                    {isAlreadyGraduated ? "Update Record" : "Confirm Graduation"}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </DialogContent>

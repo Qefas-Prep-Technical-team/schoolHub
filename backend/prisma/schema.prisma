@@ -9,96 +9,99 @@ datasource db {
 }
 
 model School {
-  id                        String                     @id @default(uuid())
-  name                      String
-  subdomain                 String?                    @unique
-  tenantId                  String                     @unique
-  schoolCode                String                     @unique
-  address                   String?
-  phone                     String?
-  schoolEmail               String?
-  motto                     String?
-  logo                      String?
-  foundedYear               Int?
-  principal                 String?
-  schoolType                String?
-  website                   String?
-  description               String?
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
-  bannerImage               String?
-  favicon                   String?
-  mapLocation               String?
-  operatingHours            String?
-  socialLinks               Json?
-  isTrialActive             Boolean                    @default(false)
-  lastPaymentDate           DateTime?
-  paystackCustomerCode      String?
-  plan                      String                     @default("FREE")
-  subscriptionEnd           DateTime?
-  subscriptionStatus        String                     @default("INACTIVE")
-  trialEndsAt               DateTime?
-  trialPlan                 String?
-  trialUsed                 Boolean                    @default(false)
-  accountName               String?
-  accountNumber             String?
-  bankName                  String?
-  billingCycle              String                     @default("monthly")
-  maxClassesOverride        Int?
-  maxExamsOverride          Int?
-  maxStorageGbOverride      Float?
-  maxStudentsOverride       Int?
-  paystackSubaccountCode    String?
-  paystackSubaccountStatus  String                     @default("pending")
-  percentageCharge          Float?                     @default(0)
-  planId                    String?
-  subscriptionPlanId        String?
-  profileCompleted          Boolean                    @default(false)
-  registrationSource        String?                    @default("STANDARD")
-  maxAiUsageOverride        Int?
-  maxParentsOverride        Int?
-  maxTeachersOverride       Int?
-  levels                    String[]                   @default([])
-  storageUsedBytes          Float                      @default(0)
-  gradingSystem             Json?
-  subscriptionPlan          SubscriptionPlan?          @relation(fields: [subscriptionPlanId], references: [id])
-  settings                  SchoolSetting?
-  originalStudents          Student[]                  @relation("OriginalSchool")
-  students                  Student[]
-  activeTeachers            Teacher[]                  @relation("ActiveSchool")
-  currentTeachers           Teacher[]                  @relation("CurrentSchool")
-  primaryTeachers           Teacher[]                  @relation("PrimarySchool")
-  teachers                  Teacher[]
-  classes                   Class[]
-  emailLogs                 EmailLog[]
-  exams                     Exam[]                     @relation("SchoolContext")
-  fileRecords               FileRecord[]
-  grades                    Grade[]
-  gradeAuditLogs            GradeAuditLog[]
-  inquiries                 Inquiry[]
-  requesterLinkRequests     LinkRequest[]              @relation("RequesterSchool")
-  linkRequests              LinkRequest[]              @relation("SchoolContext")
-  targetLinkRequests        LinkRequest[]              @relation("TargetSchool")
-  payments                  Payment[]
-  quizzes                   Quiz[]
-  relationshipLinks         RelationshipLink[]
-  admins                    SchoolAdmin[]
-  landingPage               SchoolLandingPage?
-  schoolSubscriptions       SchoolSubscription?
-  sessions                  Session[]
-  settlementAccounts        SettlementAccount[]
-  bankAccountAudits         BankAccountAudit[]
-  studentEnrollments        StudentEnrollment[]
-  studentHistories          StudentHistory[]
-  subjectExamPapers         SubjectExamPaper[]
-  subjects                  Subject[]
-  teacherAttendances        TeacherAttendance[]
-  teacherSubjects           TeacherSubject[]
-  transactionHistory        TransactionHistory[]
-  transactions              Transaction[]
-  classSubjectResults       ClassSubjectResult[]
-  studentTermResults        StudentTermResult[]
-  studentSubjectTermResults StudentSubjectTermResult[]
+  id                         String                            @id @default(uuid())
+  name                       String
+  subdomain                  String?                           @unique
+  tenantId                   String                            @unique
+  schoolCode                 String                            @unique
+  address                    String?
+  phone                      String?
+  schoolEmail                String?
+  motto                      String?
+  logo                       String?
+  foundedYear                Int?
+  principal                  String?
+  schoolType                 String?
+  website                    String?
+  description                String?
+  createdAt                  DateTime                          @default(now())
+  updatedAt                  DateTime                          @updatedAt
+  bannerImage                String?
+  favicon                    String?
+  mapLocation                String?
+  operatingHours             String?
+  socialLinks                Json?
+  isTrialActive              Boolean                           @default(false)
+  lastPaymentDate            DateTime?
+  paystackCustomerCode       String?
+  plan                       String                            @default("FREE")
+  subscriptionEnd            DateTime?
+  subscriptionStatus         String                            @default("INACTIVE")
+  trialEndsAt                DateTime?
+  trialPlan                  String?
+  trialUsed                  Boolean                           @default(false)
+  accountName                String?
+  accountNumber              String?
+  bankName                   String?
+  billingCycle               String                            @default("monthly")
+  maxClassesOverride         Int?
+  maxExamsOverride           Int?
+  maxStorageGbOverride       Float?
+  maxStudentsOverride        Int?
+  paystackSubaccountCode     String?
+  paystackSubaccountStatus   String                            @default("pending")
+  percentageCharge           Float?                            @default(0)
+  planId                     String?
+  subscriptionPlanId         String?
+  profileCompleted           Boolean                           @default(false)
+  registrationSource         String?                           @default("STANDARD")
+  maxAiUsageOverride         Int?
+  maxParentsOverride         Int?
+  maxTeachersOverride        Int?
+  levels                     String[]                          @default([])
+  storageUsedBytes           Float                             @default(0)
+  gradingSystem              Json?
+  subscriptionPlan           SubscriptionPlan?                 @relation(fields: [subscriptionPlanId], references: [id])
+  settings                   SchoolSetting?
+  originalStudents           Student[]                         @relation("OriginalSchool")
+  students                   Student[]
+  activeTeachers             Teacher[]                         @relation("ActiveSchool")
+  currentTeachers            Teacher[]                         @relation("CurrentSchool")
+  primaryTeachers            Teacher[]                         @relation("PrimarySchool")
+  teachers                   Teacher[]
+  classes                    Class[]
+  emailLogs                  EmailLog[]
+  exams                      Exam[]                            @relation("SchoolContext")
+  fileRecords                FileRecord[]
+  grades                     Grade[]
+  gradeAuditLogs             GradeAuditLog[]
+  inquiries                  Inquiry[]
+  requesterLinkRequests      LinkRequest[]                     @relation("RequesterSchool")
+  linkRequests               LinkRequest[]                     @relation("SchoolContext")
+  targetLinkRequests         LinkRequest[]                     @relation("TargetSchool")
+  payments                   Payment[]
+  quizzes                    Quiz[]
+  relationshipLinks          RelationshipLink[]
+  admins                     SchoolAdmin[]
+  landingPage                SchoolLandingPage?
+  schoolSubscriptions        SchoolSubscription?
+  sessions                   Session[]
+  settlementAccounts         SettlementAccount[]
+  bankAccountAudits          BankAccountAudit[]
+  studentEnrollments         StudentEnrollment[]
+  studentHistories           StudentHistory[]
+  subjectExamPapers          SubjectExamPaper[]
+  subjects                   Subject[]
+  teacherAttendances         TeacherAttendance[]
+  teacherSubjects            TeacherSubject[]
+  transactionHistory         TransactionHistory[]
+  transactions               Transaction[]
+  classSubjectResults        ClassSubjectResult[]
+  studentTermResults         StudentTermResult[]
+  studentSubjectTermResults  StudentSubjectTermResult[]
+  deviceVerificationRequests SchoolDeviceVerificationRequest[]
+  examDaySessions            ExamDaySession[]
+  examDayAccessLogs          ExamDayAccessLog[]
 }
 
 model SchoolSetting {
@@ -264,88 +267,93 @@ model Teacher {
 }
 
 model Student {
-  id                        String                     @id @default(uuid())
-  name                      String
-  email                     String                     @unique
-  password                  String?
-  twoFactorSecret           String?
-  isTwoFactorEnabled        Boolean                    @default(false)
-  studentCode               String                     @unique
-  googleId                  String?                    @unique
-  facebookId                String?                    @unique
-  authProvider              String                     @default("EMAIL")
-  gradeLevel                String?
-  dateOfBirth               DateTime?
-  role                      UserRole
-  schoolId                  String?
-  originalSchoolId          String?
-  verified                  Boolean                    @default(false)
-  isActive                  Boolean                    @default(true)
-  status                    String                     @default("ACTIVE")
-  createdAt                 DateTime                   @default(now())
-  updatedAt                 DateTime                   @updatedAt
-  gender                    Gender?
-  departmentId              String?
-  termAverage               Float?
-  emailVerificationCode     String?
-  emailVerificationExpiry   DateTime?
-  pendingEmail              String?
-  bannerImage               String?
-  profileImage              String?
-  isTrialActive             Boolean                    @default(false)
-  lastPaymentDate           DateTime?
-  plan                      String                     @default("FREE")
-  subscriptionEnd           DateTime?
-  subscriptionStatus        String                     @default("INACTIVE")
-  tenantId                  String                     @default("default-tenant-id")
-  trialEndsAt               DateTime?
-  trialPlan                 String?
-  trialUsed                 Boolean                    @default(false)
-  billingCycle              String                     @default("monthly")
-  paystackCustomerCode      String?
-  paystackSubaccountCode    String?
-  planId                    String?
-  subscriptionPlanId        String?
-  acceptedTerms             Boolean                    @default(false)
-  termsAcceptedAt           DateTime?
-  maxAiUsageOverride        Int?
-  maxClassesOverride        Int?
-  maxExamsOverride          Int?
-  maxParentsOverride        Int?
-  maxStorageGbOverride      Float?
-  maxStudentsOverride       Int?
-  maxTeachersOverride       Int?
-  club                      String?
-  favouriteColour           String?
-  height                    Float?
-  weight                    Float?
-  level                     String?
-  invitationToken           String?                    @unique
-  isClaimed                 Boolean                    @default(false)
-  guardianName              String?
-  guardianPhone             String?
-  hasSeenPrefectCelebration Boolean                    @default(true)
-  prefectRole               String?
-  address                   String?
-  department                Department?                @relation(fields: [departmentId], references: [id])
-  originalSchool            School?                    @relation("OriginalSchool", fields: [originalSchoolId], references: [id])
-  school                    School?                    @relation(fields: [schoolId], references: [id])
-  subscriptionPlan          SubscriptionPlan?          @relation(fields: [subscriptionPlanId], references: [id])
-  attendances               Attendance[]
-  behaviourAlerts           BehaviourAlert[]
-  classes                   ClassEnrollment[]
-  examAttempts              ExamAttempt[]
-  grades                    Grade[]
-  requestedLinkRequests     LinkRequest[]              @relation("RequesterStudent")
-  targetLinkRequests        LinkRequest[]              @relation("TargetStudent")
-  parentLinks               ParentChildLink[]
-  payments                  Payment[]
-  behaviourProfile          StudentBehaviourProfile?
-  enrollments               StudentEnrollment[]
-  histories                 StudentHistory[]
-  termlyEvaluations         TermlyEvaluation[]
-  studentTermResults        StudentTermResult[]
-  studentSubjectTermResults StudentSubjectTermResult[]
+  id                                     String                            @id @default(uuid())
+  name                                   String
+  email                                  String                            @unique
+  password                               String?
+  twoFactorSecret                        String?
+  isTwoFactorEnabled                     Boolean                           @default(false)
+  allowSchoolDeviceVerification          Boolean                           @default(false)
+  allowSchoolDeviceVerificationUpdatedAt DateTime?
+  studentCode                            String                            @unique
+  googleId                               String?                           @unique
+  facebookId                             String?                           @unique
+  authProvider                           String                            @default("EMAIL")
+  gradeLevel                             String?
+  dateOfBirth                            DateTime?
+  role                                   UserRole
+  schoolId                               String?
+  originalSchoolId                       String?
+  verified                               Boolean                           @default(false)
+  isActive                               Boolean                           @default(true)
+  status                                 String                            @default("ACTIVE")
+  createdAt                              DateTime                          @default(now())
+  updatedAt                              DateTime                          @updatedAt
+  gender                                 Gender?
+  departmentId                           String?
+  termAverage                            Float?
+  emailVerificationCode                  String?
+  emailVerificationExpiry                DateTime?
+  pendingEmail                           String?
+  bannerImage                            String?
+  profileImage                           String?
+  isTrialActive                          Boolean                           @default(false)
+  lastPaymentDate                        DateTime?
+  plan                                   String                            @default("FREE")
+  subscriptionEnd                        DateTime?
+  subscriptionStatus                     String                            @default("INACTIVE")
+  tenantId                               String                            @default("default-tenant-id")
+  trialEndsAt                            DateTime?
+  trialPlan                              String?
+  trialUsed                              Boolean                           @default(false)
+  billingCycle                           String                            @default("monthly")
+  paystackCustomerCode                   String?
+  paystackSubaccountCode                 String?
+  planId                                 String?
+  subscriptionPlanId                     String?
+  acceptedTerms                          Boolean                           @default(false)
+  termsAcceptedAt                        DateTime?
+  maxAiUsageOverride                     Int?
+  maxClassesOverride                     Int?
+  maxExamsOverride                       Int?
+  maxParentsOverride                     Int?
+  maxStorageGbOverride                   Float?
+  maxStudentsOverride                    Int?
+  maxTeachersOverride                    Int?
+  club                                   String?
+  favouriteColour                        String?
+  height                                 Float?
+  weight                                 Float?
+  level                                  String?
+  invitationToken                        String?                           @unique
+  isClaimed                              Boolean                           @default(false)
+  guardianName                           String?
+  guardianPhone                          String?
+  hasSeenPrefectCelebration              Boolean                           @default(true)
+  prefectRole                            String?
+  address                                String?
+  department                             Department?                       @relation(fields: [departmentId], references: [id])
+  originalSchool                         School?                           @relation("OriginalSchool", fields: [originalSchoolId], references: [id])
+  school                                 School?                           @relation(fields: [schoolId], references: [id])
+  subscriptionPlan                       SubscriptionPlan?                 @relation(fields: [subscriptionPlanId], references: [id])
+  attendances                            Attendance[]
+  behaviourAlerts                        BehaviourAlert[]
+  classes                                ClassEnrollment[]
+  examAttempts                           ExamAttempt[]
+  grades                                 Grade[]
+  requestedLinkRequests                  LinkRequest[]                     @relation("RequesterStudent")
+  targetLinkRequests                     LinkRequest[]                     @relation("TargetStudent")
+  parentLinks                            ParentChildLink[]
+  payments                               Payment[]
+  behaviourProfile                       StudentBehaviourProfile?
+  enrollments                            StudentEnrollment[]
+  histories                              StudentHistory[]
+  termlyEvaluations                      TermlyEvaluation[]
+  studentTermResults                     StudentTermResult[]
+  studentSubjectTermResults              StudentSubjectTermResult[]
+  deviceVerificationRequests             SchoolDeviceVerificationRequest[]
+  examDayStudents                        ExamDayStudent[]
+  examDayAccessLogs                      ExamDayAccessLog[]
 }
 
 model Parent {
@@ -452,6 +460,7 @@ model Class {
   classSubjectResults       ClassSubjectResult[]
   studentTermResults        StudentTermResult[]
   studentSubjectTermResults StudentSubjectTermResult[]
+  examDayClasses            ExamDayClass[]
 
   @@unique([schoolId, name, section])
   @@map("classes")
@@ -2308,4 +2317,140 @@ model SupportFaq {
   @@index([targetRole])
   @@index([category])
   @@map("support_faqs")
+}
+
+enum DeviceVerificationRequestStatus {
+  PENDING
+  APPROVED
+  DENIED
+  EXPIRED
+  CANCELLED
+}
+
+model SchoolDeviceVerificationRequest {
+  id                String                          @id @default(uuid())
+  studentId         String
+  schoolId          String
+  verificationCode  String
+  status            DeviceVerificationRequestStatus @default(PENDING)
+  authContext       String                          @default("DEVICE")
+  requestDate       String
+  deviceType        String                          @default("desktop")
+  deviceModel       String
+  osVersion         String
+  ipAddress         String
+  location          String?
+  expiresAt         DateTime
+  approvedUntil     DateTime?
+  reviewedByAdminId String?
+  reviewedByName    String?
+  reviewedAt        DateTime?
+  denialReason      String?
+  batchId           String?
+  consumedAt        DateTime?
+  createdAt         DateTime                        @default(now())
+  updatedAt         DateTime                        @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status, requestDate])
+  @@index([schoolId, createdAt])
+  @@index([studentId, status])
+  @@index([expiresAt])
+  @@map("school_device_verification_requests")
+}
+
+enum ExamDayStatus {
+  SCHEDULED
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+enum ExamDayTargetScope {
+  ALL_CLASS_STUDENTS
+  SELECTED_STUDENTS
+}
+
+model ExamDaySession {
+  id               String             @id @default(uuid())
+  schoolId         String
+  title            String
+  notes            String?
+  examDate         String
+  startsAt         DateTime
+  endsAt           DateTime
+  targetScope      ExamDayTargetScope @default(ALL_CLASS_STUDENTS)
+  isEnabled        Boolean            @default(true)
+  status           ExamDayStatus      @default(SCHEDULED)
+  createdByAdminId String
+  createdByName    String
+  endedEarlyAt     DateTime?
+  endedByAdminId   String?
+  endedByName      String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  school     School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes    ExamDayClass[]
+  students   ExamDayStudent[]
+  accessLogs ExamDayAccessLog[]
+
+  @@index([schoolId, examDate, isEnabled])
+  @@index([schoolId, status, startsAt, endsAt])
+  @@map("exam_day_sessions")
+}
+
+model ExamDayClass {
+  id        String   @id @default(uuid())
+  examDayId String
+  classId   String
+  createdAt DateTime @default(now())
+
+  examDay ExamDaySession @relation(fields: [examDayId], references: [id], onDelete: Cascade)
+  class   Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([examDayId, classId])
+  @@index([classId])
+  @@map("exam_day_classes")
+}
+
+model ExamDayStudent {
+  id        String   @id @default(uuid())
+  examDayId String
+  studentId String
+  createdAt DateTime @default(now())
+
+  examDay ExamDaySession @relation(fields: [examDayId], references: [id], onDelete: Cascade)
+  student Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([examDayId, studentId])
+  @@index([studentId])
+  @@map("exam_day_students")
+}
+
+model ExamDayAccessLog {
+  id                  String   @id @default(uuid())
+  examDayId           String
+  schoolId            String
+  studentId           String
+  className           String?
+  deviceType          String   @default("desktop")
+  deviceModel         String
+  osVersion           String
+  ipAddress           String
+  userAgent           String?
+  bypassedDeviceCheck Boolean  @default(false)
+  bypassed2FA         Boolean  @default(false)
+  loggedInAt          DateTime @default(now())
+
+  examDay ExamDaySession @relation(fields: [examDayId], references: [id], onDelete: Cascade)
+  school  School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([examDayId, loggedInAt])
+  @@index([schoolId, loggedInAt])
+  @@index([studentId, loggedInAt])
+  @@map("exam_day_access_logs")
 }

@@ -32,6 +32,9 @@ import {
   bulkSaveEvaluations,
 } from "./termlyEvaluation.controller";
 import { authenticateToken } from "../../middleware/authMiddleware";
+import { validateZodRequest } from "../../middleware/validateZodRequest";
+import { ungraduateStudentSchema } from "./schemas/student-graduation.schemas";
+import { ungraduateStudent } from "./controllers/student-graduation.controller";
 
 const router = Router();
 
@@ -59,6 +62,11 @@ router.get("/:id/behaviour-profile", getStudentBehaviourProfile);
 router.put("/:id/behaviour-profile", upsertStudentBehaviourProfile);
 router.post("/batch-exit", batchExitStudents);
 router.post("/:id/exit", exitStudent);
+router.post(
+  "/:id/ungraduate",
+  validateZodRequest(ungraduateStudentSchema),
+  ungraduateStudent
+);
 router.post("/:id/prefect-role", assignPrefectRole);
 router.delete("/:id/prefect-role", removePrefectRole);
 router.post("/:id/prefect-role/acknowledge", acknowledgePrefectCelebration);

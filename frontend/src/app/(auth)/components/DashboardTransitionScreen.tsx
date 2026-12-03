@@ -5,8 +5,11 @@ import {
   BookOpen,
   GraduationCap,
   Users,
+  Sparkles,
+  Clock,
 } from "lucide-react";
 import Image from "next/image";
+import type { TransitionExamDay } from "../login/services/auth-store";
 
 const ROLE_META: Record<
   string,
@@ -77,14 +80,31 @@ const ROLE_META: Record<
 interface DashboardTransitionScreenProps {
   role: string;
   userName?: string;
+  examDay?: TransitionExamDay | null;
+}
+
+function formatExamTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export const DashboardTransitionScreen: React.FC<
   DashboardTransitionScreenProps
-> = ({ role, userName }) => {
+> = ({ role, userName, examDay }) => {
   const theme = getRoleTheme(role);
   const meta = ROLE_META[role.toUpperCase()] ?? ROLE_META.ADMIN;
   const { Icon } = meta;
+
+  const steps = examDay
+    ? [
+        "Exam Day active — verification bypassed...",
+        "Verifying student credentials...",
+        "Preparing your exam portal...",
+        "Almost there...",
+      ]
+    : meta.steps;
 
   const [progress, setProgress] = useState(0);
   const [stepIdx, setStepIdx] = useState(0);
@@ -104,14 +124,14 @@ export const DashboardTransitionScreen: React.FC<
 
     // Cycle loading step messages
     const stepTimer = setInterval(() => {
-      setStepIdx((prev) => Math.min(prev + 1, meta.steps.length - 1));
+      setStepIdx((prev) => Math.min(prev + 1, steps.length - 1));
     }, 600);
 
     return () => {
       clearInterval(progressTimer);
       clearInterval(stepTimer);
     };
-  }, [meta.steps.length]);
+  }, [steps.length]);
 
   const greeting = userName
     ? `Welcome back, ${userName}!`
@@ -197,14 +217,39 @@ export const DashboardTransitionScreen: React.FC<
             {greeting}
           </h1>
           {/* Role pill */}
-          <div className="flex justify-center">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
             >
               <Icon className="h-3 w-3" />
               {theme.label} Portal
             </span>
+            {examDay && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300 shadow-lg shadow-emerald-500/10">
+                <Sparkles className="h-3 w-3 animate-pulse" />
+                Exam Day Active
+              </span>
+            )}
           </div>
+
+          {/* Exam Day Period Details Card */}
+          {examDay && (
+            <div className="mt-2 rounded-2xl border border-emerald-500/30 bg-emerald-950/50 backdrop-blur-md px-4 py-3 text-left space-y-1">
+              <p className="text-xs font-extrabold text-emerald-200 truncate">
+                {examDay.title}
+              </p>
+              <p className="text-[11px] text-emerald-300/80 flex items-center gap-1.5 font-medium">
+                <Clock className="h-3 w-3 shrink-0" />
+                <span>
+                  {formatExamTime(examDay.startsAt)} – {formatExamTime(examDay.endsAt)}
+                  {examDay.className ? ` • ${examDay.className}` : ""}
+                </span>
+              </p>
+              <p className="text-[10px] text-slate-400">
+                Device verification bypassed for this exam period
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Progress section */}
@@ -232,7 +277,7 @@ export const DashboardTransitionScreen: React.FC<
               key={stepIdx}
               className="text-[11px] text-slate-400 font-medium animate-in fade-in duration-300"
             >
-              {meta.steps[stepIdx]}
+              {steps[stepIdx]}
             </p>
           </div>
         </div>

@@ -9,8 +9,10 @@ import CodeInputGroup from './CodeInputGroup';
 import VerifyButton from './VerifyButton';
 import MetaText from './MetaText';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, Loader2, Smartphone, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Loader2, Smartphone, ShieldAlert, Mail, School } from 'lucide-react';
 import { getRoleTheme } from '@/lib/theme/roleTheme';
+import { SchoolVerificationPanel } from './SchoolVerificationPanel';
+import type { CompleteSchoolVerificationResponse } from '@/lib/api/services/deviceVerificationService';
 
 export default function DeviceVerificationCard() {
   const searchParams = useSearchParams();
@@ -23,6 +25,77 @@ export default function DeviceVerificationCard() {
   const [verificationCode, setVerificationCode] = useState('');
   const [isCodeComplete, setIsCodeComplete] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [verifyMethod, setVerifyMethod] = useState<'email' | 'school'>('email');
+  const [preAuthToken, setPreAuthToken] = useState('');
+  const [canUseSchoolVerification, setCanUseSchoolVerification] = useState(false);
+  const [schoolName, setSchoolName] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const storedToken = sessionStorage.getItem('preAuthToken') || '';
+    const urlSchoolVerify = searchParams.get('schoolVerify') === 'true';
+    const storedSchoolVerify =
+      sessionStorage.getItem('allowSchoolDeviceVerification') === 'true';
+    const resolvedSchoolName =
+      searchParams.get('schoolName') ||
+      sessionStorage.getItem('schoolDeviceVerificationName') ||
+      undefined;
+
+    setPreAuthToken(storedToken);
+    setSchoolName(resolvedSchoolName);
+    const isStudent = (userType || '').toUpperCase() === 'STUDENT';
+    setCanUseSchoolVerification(
+      Boolean(isStudent && storedToken && (urlSchoolVerify || storedSchoolVerify))
+    );
+  }, [searchParams, userType]);
+
+  const handleSchoolApprovedComplete = (response: CompleteSchoolVerificationResponse) => {
+    const resData = response?.data;
+    const token = resData?.accessToken || resData?.token;
+    const userData = resData?.user;
+    const returnedUserType = (resData?.userRole || userType || 'STUDENT').toUpperCase();
+
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('preAuthToken');
+      sessionStorage.removeItem('allowSchoolDeviceVerification');
+      sessionStorage.removeItem('schoolDeviceVerificationName');
+      if (resData?.refreshToken) {
+        localStorage.setItem('qefas_refresh_token', resData.refreshToken);
+      }
+    }
+
+    const pendingRedirect =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('redirect') ||
+          sessionStorage.getItem('pendingJoinRedirect')
+        : null;
+
+    if (pendingRedirect && typeof window !== 'undefined') {
+      sessionStorage.removeItem('pendingJoinRedirect');
+    }
+
+    if (token && userData) {
+      useAuthStore.getState().setAuth(
+        {
+          ...userData,
+          userType: returnedUserType as 'STUDENT' | 'TEACHER' | 'ADMIN' | 'PARENT',
+          name: userData.name || (email ? email.split('@')[0] : 'Student'),
+        },
+        token
+      );
+      useAuthStore.getState().setHasCompletedOnboarding(true);
+    }
+
+    setIsSuccess(true);
+
+    setTimeout(() => {
+      if (pendingRedirect) {
+        router.push(pendingRedirect);
+        return;
+      }
+      router.push('/dashboard/student');
+    }, 1500);
+  };
 
   const { mutate: requestCode } = useRequestCode();
   const { mutate: verifyCode, isPending: isVerifying } = useVerifyCode();
@@ -219,34 +292,90 @@ export default function DeviceVerificationCard() {
           </h1>
         </div>
         <p className="text-xs sm:text-sm leading-relaxed text-slate-500 dark:text-slate-400 font-medium">
-          We detected an unrecognized device or login location. Enter the security code sent to{' '}
-          <span className="font-bold text-slate-900 dark:text-slate-100 underline decoration-amber-500/30">
-            {email}
-          </span>{' '}
-          to authorize this session.
+          {verifyMethod === 'school' ? (
+            <>
+              Confirm this device through your school administrator at{' '}
+              <span className="font-bold text-slate-900 dark:text-slate-100">
+                {schoolName || 'your school'}
+              </span>
+              .
+            </>
+          ) : (
+            <>
+              We detected an unrecognized device or login location. Enter the security code sent to{' '}
+              <span className="font-bold text-slate-900 dark:text-slate-100 underline decoration-amber-500/30">
+                {email}
+              </span>{' '}
+              to authorize this session.
+            </>
+          )}
         </p>
       </div>
 
-      <div className="mt-8 flex justify-center">
-        <CodeInputGroup
-          email={email}
-          onCodeComplete={handleCodeComplete}
-        />
-      </div>
+      {/* Verification Method Switcher for Students with School Verification Enabled */}
+      {canUseSchoolVerification && (
+        <div className="mt-6 grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 p-1.5 border border-slate-200/80 dark:border-slate-700/80">
+          <button
+            type="button"
+            onClick={() => setVerifyMethod('email')}
+            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-bold transition-all cursor-pointer ${
+              verifyMethod === 'email'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Mail size={14} />
+            <span>Email Code</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setVerifyMethod('school')}
+            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-bold transition-all cursor-pointer ${
+              verifyMethod === 'school'
+                ? 'bg-pink-600 text-white shadow-sm shadow-pink-600/20'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <School size={14} />
+            <span>School Verification</span>
+          </button>
+        </div>
+      )}
 
-      <div className="mt-8">
-        <VerifyButton
-          label={isVerifying || loginMutation.isPending ? "Authorizing Device..." : "Authorize Device & Continue"}
-          userType={userType}
-          disabled={!isCodeComplete || isVerifying || loginMutation.isPending || isSuccess}
-          onClick={handleVerify}
-        />
-      </div>
+      {verifyMethod === 'school' && canUseSchoolVerification ? (
+        <div className="mt-4">
+          <SchoolVerificationPanel
+            preAuthToken={preAuthToken}
+            schoolName={schoolName}
+            authContext="DEVICE"
+            onApprovedComplete={handleSchoolApprovedComplete}
+            onSwitchToEmailOtp={() => setVerifyMethod('email')}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="mt-8 flex justify-center">
+            <CodeInputGroup
+              email={email}
+              onCodeComplete={handleCodeComplete}
+            />
+          </div>
 
-      <MetaText
-        initialSeconds={60}
-        onResend={handleResendCode}
-      />
+          <div className="mt-8">
+            <VerifyButton
+              label={isVerifying || loginMutation.isPending ? "Authorizing Device..." : "Authorize Device & Continue"}
+              userType={userType}
+              disabled={!isCodeComplete || isVerifying || loginMutation.isPending || isSuccess}
+              onClick={handleVerify}
+            />
+          </div>
+
+          <MetaText
+            initialSeconds={60}
+            onResend={handleResendCode}
+          />
+        </>
+      )}
     </div>
   );
 }
