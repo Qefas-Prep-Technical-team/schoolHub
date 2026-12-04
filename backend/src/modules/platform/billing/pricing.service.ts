@@ -1,4 +1,5 @@
 import prisma from "../../../config/database";
+import { getActivePlansWithFeatures, getPlatformSettingsByPrefix } from "../../../utils/platform-data";
 import { PRICING_PLANS } from "../../payment/plans.data";
 
 export class PricingService {
@@ -8,18 +9,8 @@ export class PricingService {
      */
     static async resolveAllPlans() {
         const [dbPlans, settings] = await Promise.all([
-            prisma.subscriptionPlan.findMany({
-                where: { isActive: true },
-                include: {
-                    featureAccess: {
-                        include: { feature: true }
-                    }
-                },
-                orderBy: { sortOrder: 'asc' }
-            }),
-            prisma.platformSettings.findMany({
-                where: { key: { startsWith: "sub_enforced_" } }
-            })
+            getActivePlansWithFeatures(),
+            getPlatformSettingsByPrefix("sub_enforced_"),
         ]);
 
         const settingsMap = settings.reduce((acc: any, s: any) => {

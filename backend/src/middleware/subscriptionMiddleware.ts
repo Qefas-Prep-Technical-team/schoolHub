@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import prisma from "../config/database";
+import { getSchoolById } from "../utils/platform-data";
+import { invalidateNamespace } from "../utils/platform-cache";
 
 /**
  * Middleware to check if the user/school has an active subscription or trial
@@ -24,7 +26,8 @@ export const checkSubscription = async (
 
     // If the user operates within a school context (Admin, or any user with a schoolId), check the School's subscription
     if (schoolId) {
-      account = await prisma.school.findUnique({ where: { id: schoolId } });
+      // Cached for up to 60s; every Prisma write to School invalidates it.
+      account = await getSchoolById(schoolId);
       isCheckingSchool = true;
     } else {
       // Fallback to personal subscription for users not tied to a school (if applicable)
@@ -94,6 +97,8 @@ export const checkSubscription = async (
         ]);
 
       updatePromise.then(() => {
+        // Make the downgrade visible immediately to the cached School lookup above.
+        if (isCheckingSchool) invalidateNamespace("School");
         // Also fire notification
         createNotification({
           recipientType: isCheckingSchool ? 'SCHOOL' : userType.toUpperCase(),

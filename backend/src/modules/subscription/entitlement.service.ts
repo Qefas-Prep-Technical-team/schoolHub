@@ -1,4 +1,5 @@
 import prisma from "../../config/database";
+import { getPlatformSetting, getSubscriptionPlanWithFeatures } from "../../utils/platform-data";
 import { UserRole, SubscriptionStatus } from "@prisma/client";
 
 /**
@@ -10,9 +11,7 @@ export class EntitlementService {
    * Internal helper to check if subscription enforcement is enabled for a category
    */
   public static async isEnforced(category: "students" | "teachers" | "parents" | "schools" | string): Promise<boolean> {
-    const setting = await prisma.platformSettings.findUnique({
-      where: { key: `sub_enforced_${category}` }
-    });
+    const setting = await getPlatformSetting(`sub_enforced_${category}`);
     return setting?.value !== "false"; // Default to true
   }
 
@@ -104,10 +103,7 @@ export class EntitlementService {
     if (subscription.subscriptionPlan.features?.includes(feature)) return true;
 
     // 2. Check new relational system (fetch featureAccess if not already included)
-    const plan = await prisma.subscriptionPlan.findUnique({
-      where: { id: subscription.subscriptionPlanId },
-      include: { featureAccess: { include: { feature: true } } }
-    });
+    const plan = await getSubscriptionPlanWithFeatures(subscription.subscriptionPlanId);
 
     return plan?.featureAccess?.some(fa => fa.enabled && fa.feature?.featureKey === feature) ?? false;
   }

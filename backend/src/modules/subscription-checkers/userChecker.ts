@@ -1,4 +1,5 @@
 import prisma from "../../config/database";
+import { getPlanFeatureAccess, getPlatformFeatureByKey } from "../../utils/platform-data";
 import { UserRole } from "@prisma/client";
 import { checkSchoolFeatureAccess } from "./schoolChecker";
 
@@ -19,9 +20,7 @@ export const checkUserFeatureAccess = async (
 ): Promise<boolean> => {
   try {
     // 1. Find the feature by featureKey
-    const feature = await prisma.platformFeature.findUnique({
-      where: { featureKey }
-    });
+    const feature = await getPlatformFeatureByKey(featureKey);
 
     if (!feature) {
       console.warn(`[UserChecker] Feature key not found: ${featureKey}`);
@@ -35,14 +34,10 @@ export const checkUserFeatureAccess = async (
 
     // 3. If they have a personal active subscription, check its feature access
     if (userSubscription && userSubscription.status === "ACTIVE" && (!userSubscription.expiresAt || userSubscription.expiresAt >= new Date())) {
-      const planFeatureAccess = await prisma.planFeatureAccess.findUnique({
-        where: {
-          planId_featureId: {
-            planId: userSubscription.subscriptionPlanId,
-            featureId: feature.id
-          }
-        }
-      });
+      const planFeatureAccess = await getPlanFeatureAccess(
+        userSubscription.subscriptionPlanId,
+        feature.id,
+      );
 
       if (planFeatureAccess && planFeatureAccess.enabled) {
         return true;

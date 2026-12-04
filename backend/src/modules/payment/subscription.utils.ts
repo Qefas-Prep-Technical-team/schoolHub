@@ -1,4 +1,5 @@
 import prisma from "../../config/database";
+import { getPlatformSetting } from "../../utils/platform-data";
 import { PRICING_PLANS } from "./plans.data";
 import { LinkEntityType } from "@prisma/client";
 
@@ -224,9 +225,7 @@ export const canTeacherLinkToSchool = async (teacherId: string) => {
  */
 export const isTeacherHubEnabled = async (schoolId?: string) => {
     // Check platform-wide setting first
-    const platformSetting = await prisma.platformSettings.findUnique({
-        where: { key: "teacher_hub_enabled" }
-    });
+    const platformSetting = await getPlatformSetting("teacher_hub_enabled");
 
     // If platform explicitly disabled it, return false
     if (platformSetting && platformSetting.value === "false") {

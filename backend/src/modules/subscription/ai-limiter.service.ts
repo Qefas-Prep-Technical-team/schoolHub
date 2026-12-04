@@ -1,4 +1,5 @@
 import prisma from "../../config/database";
+import { getSubscriptionPlanById } from "../../utils/platform-data";
 import { UserRole } from "@prisma/client";
 import { PLAN_LIMITS, DEFAULT_PLAN } from "./plan.constants";
 import { EntitlementService } from "./entitlement.service";
@@ -26,7 +27,7 @@ export class AiLimiterService {
         }
         const activePlanId = (school as any).subscriptionPlanId || (school as any).planId;
         if (!isExpired && activePlanId) {
-          const plan = await prisma.subscriptionPlan.findUnique({ where: { id: activePlanId } });
+          const plan = await getSubscriptionPlanById(activePlanId);
           if (plan) return plan.maxAiUsage;
         }
         const planName = isExpired ? DEFAULT_PLAN.toUpperCase() : (school.plan || DEFAULT_PLAN).toUpperCase();
@@ -51,7 +52,7 @@ export class AiLimiterService {
         // Personal subscription plan
         const activePlanId = (teacher as any).subscriptionPlanId || (teacher as any).planId;
         if (!isExpired && activePlanId) {
-          const plan = await prisma.subscriptionPlan.findUnique({ where: { id: activePlanId } });
+          const plan = await getSubscriptionPlanById(activePlanId);
           if (plan && plan.maxAiUsage > TEACHER_SCHOOL_MIN_DAILY_AI) return plan.maxAiUsage;
         }
       }
@@ -68,7 +69,7 @@ export class AiLimiterService {
           }
           const activePlanId = (school as any).subscriptionPlanId || (school as any).planId;
           if (!isExpired && activePlanId) {
-            const plan = await prisma.subscriptionPlan.findUnique({ where: { id: activePlanId } });
+            const plan = await getSubscriptionPlanById(activePlanId);
             if (plan) return Math.max(plan.maxAiUsage, TEACHER_SCHOOL_MIN_DAILY_AI);
           }
           const planName = isExpired ? DEFAULT_PLAN.toUpperCase() : (school.plan || DEFAULT_PLAN).toUpperCase();
@@ -97,7 +98,7 @@ export class AiLimiterService {
           }
           const activePlanId = (user as any).subscriptionPlanId || (user as any).planId;
           if (!isExpired && activePlanId) {
-            const plan = await prisma.subscriptionPlan.findUnique({ where: { id: activePlanId } });
+            const plan = await getSubscriptionPlanById(activePlanId);
             if (plan) return plan.maxAiUsage;
           }
           const planName = isExpired ? DEFAULT_PLAN.toUpperCase() : (user.plan || DEFAULT_PLAN).toUpperCase();
@@ -118,7 +119,7 @@ export class AiLimiterService {
         }
         const activePlanId = (school as any).subscriptionPlanId || (school as any).planId;
         if (!isExpired && activePlanId) {
-          const plan = await prisma.subscriptionPlan.findUnique({ where: { id: activePlanId } });
+          const plan = await getSubscriptionPlanById(activePlanId);
           if (plan) return plan.maxAiUsage;
         }
         const planName = isExpired ? DEFAULT_PLAN.toUpperCase() : (school.plan || DEFAULT_PLAN).toUpperCase();

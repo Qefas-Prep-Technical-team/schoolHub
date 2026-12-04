@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import prisma, { withRetry } from "../../config/database";
+import { getPlatformFeatureByKey, getPlatformSetting } from "../../utils/platform-data";
 import { Resend } from "resend";
 
 
@@ -636,13 +637,7 @@ export const googleAuthService = async (
   deviceInfo?: any,
 ) => {
   // Check if Google Auth is enabled in platform settings
-  const googleAuthSetting = await withRetry(
-    () =>
-      prisma.platformSettings.findUnique({
-        where: { key: "google_auth_enabled" },
-      }),
-    "googleAuthService_platformSettings_findUnique"
-  );
+  const googleAuthSetting = await getPlatformSetting("google_auth_enabled");
 
   if (googleAuthSetting && googleAuthSetting.value === "false") {
     throw new Error("Google Authentication is currently deactivated by the platform administrator.");
@@ -650,13 +645,7 @@ export const googleAuthService = async (
 
   // Check if Google Auth is enabled for this specific role (if not STAFF)
   if (userRole && (userRole as string) !== "STAFF") {
-    const googleAuthFeature = await withRetry(
-      () =>
-        prisma.platformFeature.findUnique({
-          where: { featureKey: "googleLogin" },
-        }),
-      "googleAuthService_platformFeature_findUnique"
-    );
+    const googleAuthFeature = await getPlatformFeatureByKey("googleLogin");
 
     if (googleAuthFeature) {
       const roleKey = `${userRole.toLowerCase()}Enabled` as keyof typeof googleAuthFeature;
@@ -1076,9 +1065,7 @@ export const facebookAuthService = async (
   }
 
   // 1. Check if Facebook Auth is enabled globally in platform settings
-  const fbAuthSetting = await prisma.platformSettings.findUnique({
-    where: { key: "facebook_auth_enabled" }
-  });
+  const fbAuthSetting = await getPlatformSetting("facebook_auth_enabled");
 
   if (fbAuthSetting && fbAuthSetting.value === "false") {
     throw new Error("Facebook Authentication is currently deactivated by the platform administrator.");
@@ -1086,9 +1073,7 @@ export const facebookAuthService = async (
 
   // 2. Check if Facebook Auth is enabled for this specific role (if not STAFF)
   if (userRole && (userRole as string) !== "STAFF") {
-    const fbAuthFeature = await prisma.platformFeature.findUnique({
-      where: { featureKey: "facebookLogin" }
-    });
+    const fbAuthFeature = await getPlatformFeatureByKey("facebookLogin");
 
     if (fbAuthFeature) {
       const roleKey = `${userRole.toLowerCase()}Enabled` as keyof typeof fbAuthFeature;

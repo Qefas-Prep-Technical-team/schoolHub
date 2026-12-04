@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import prisma, { withRetry } from "../../../config/database";
+import { getAllPlatformFeatures, getPlatformSetting } from "../../../utils/platform-data";
 import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
@@ -1403,10 +1404,7 @@ export const getPublicRoleFeatures = async (req: Request, res: Response) => {
             return res.status(400).json({ message: "Invalid role" });
         }
 
-        const features = await withRetry(
-            () => prisma.platformFeature.findMany(),
-            "getPublicRoleFeatures_platformFeature_findMany"
-        );
+        const features = await getAllPlatformFeatures();
         
         const featureMap: Record<string, boolean> = {};
         features.forEach(f => {
@@ -1422,24 +1420,14 @@ export const getPublicRoleFeatures = async (req: Request, res: Response) => {
             admin: 'schools'
         };
         const category = categoryMap[role.toLowerCase()];
-        const enforcementSetting = await withRetry(
-            () => prisma.platformSettings.findUnique({
-                where: { key: `sub_enforced_${category}` }
-            }),
-            "getPublicRoleFeatures_platformSettings_findUnique"
-        );
+        const enforcementSetting = await getPlatformSetting(`sub_enforced_${category}`);
 
         if (enforcementSetting && enforcementSetting.value === "false") {
             featureMap['billing'] = false;
         }
 
         // Overlay explicit role page visibility from PlatformSettings if configured
-        const roleVisibilitySetting = await withRetry(
-            () => prisma.platformSettings.findUnique({
-                where: { key: `${role.toLowerCase()}_pages_visibility` }
-            }),
-            "getPublicRoleFeatures_roleVisibility_findUnique"
-        );
+        const roleVisibilitySetting = await getPlatformSetting(`${role.toLowerCase()}_pages_visibility`);
 
         if (roleVisibilitySetting?.value) {
             try {

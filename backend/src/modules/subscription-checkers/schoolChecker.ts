@@ -1,4 +1,5 @@
 import prisma from "../../config/database";
+import { getPlanFeatureAccess, getPlatformFeatureByKey, getSchoolById, resolveSchoolIdCached } from "../../utils/platform-data";
 
 /**
  * Checks if a school has access to a specific premium feature.
@@ -10,10 +11,8 @@ import prisma from "../../config/database";
 export const checkSchoolFeatureAccess = async (schoolId: string, featureKey: string): Promise<boolean> => {
   try {
     // Inline resolution: accept UUID or tenantId (avoids circular import with school.service)
-    const school = await prisma.school.findFirst({
-      where: { OR: [{ id: schoolId }, { tenantId: schoolId }] },
-      select: { id: true, subscriptionEnd: true }
-    });
+    const resolvedId = await resolveSchoolIdCached(schoolId);
+    const school = resolvedId ? await getSchoolById(resolvedId) : null;
     const canonicalId = school?.id;
 
     if (!canonicalId) {
@@ -26,9 +25,7 @@ export const checkSchoolFeatureAccess = async (schoolId: string, featureKey: str
     }
 
     // 1. Find the feature by featureKey
-    const feature = await prisma.platformFeature.findUnique({
-      where: { featureKey }
-    });
+    const feature = await getPlatformFeatureByKey(featureKey);
 
     if (!feature) {
       console.warn(`[SchoolChecker] Feature key not found: ${featureKey}`);
@@ -52,14 +49,10 @@ export const checkSchoolFeatureAccess = async (schoolId: string, featureKey: str
     }
 
     // 3. Check PlanFeatureAccess
-    const planFeatureAccess = await prisma.planFeatureAccess.findUnique({
-      where: {
-        planId_featureId: {
-          planId: schoolSubscription.subscriptionPlanId,
-          featureId: feature.id
-        }
-      }
-    });
+    const planFeatureAccess = await getPlanFeatureAccess(
+      schoolSubscription.subscriptionPlanId,
+      feature.id,
+    );
 
     console.log(`[SchoolChecker DEBUG] planFeatureAccess result:`, planFeatureAccess);
 

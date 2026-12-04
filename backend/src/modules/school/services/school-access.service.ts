@@ -1,5 +1,6 @@
 import { Request } from "express";
 import prisma, { withRetry } from "../../../config/database";
+import { resolveSchoolIdCached } from "../../../utils/platform-data";
 
 /**
  * Resolve a school ID (which might be a UUID or a tenantId) to its canonical UUID.
@@ -8,17 +9,7 @@ export const resolveSchoolId = async (
   schoolId: string,
 ): Promise<string | null> => {
   if (!schoolId) return null;
-  const school = await withRetry(
-    () =>
-      prisma.school.findFirst({
-        where: {
-          OR: [{ id: schoolId }, { tenantId: schoolId }],
-        },
-        select: { id: true },
-      }),
-    "school.resolveSchoolId",
-  );
-  return school ? school.id : null;
+  return resolveSchoolIdCached(schoolId);
 };
 
 /**

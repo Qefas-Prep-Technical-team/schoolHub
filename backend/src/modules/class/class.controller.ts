@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { ClassScope, UserRole, AssessmentStatus } from "@prisma/client";
 import prisma from "../../config/database";
+import { getPlatformSetting } from "../../utils/platform-data";
 import { createNotification } from "../notification/notification.service";
 import { canManageClass } from "./class.permissions";
 import { getSchoolUsageService, getUserUsageService } from "../subscription/quota.service";
@@ -74,9 +75,7 @@ export const createClass = async (req: Request, res: Response) => {
     try {
       if (schoolId) {
         // A. Check School-wide subscription limits if schoolId is provided and enforcement is enabled
-        const schoolSetting = await prisma.platformSettings.findUnique({
-          where: { key: "sub_enforced_schools" }
-        });
+        const schoolSetting = await getPlatformSetting("sub_enforced_schools");
         const isSchoolEnforced = schoolSetting?.value !== "false";
 
         if (isSchoolEnforced) {
@@ -98,9 +97,7 @@ export const createClass = async (req: Request, res: Response) => {
         }
       } else if (req.user.userType === UserRole.TEACHER) {
         // B. Check Teacher's Individual subscription limits for personal classes if enforcement is enabled
-        const teacherSetting = await prisma.platformSettings.findUnique({
-          where: { key: "sub_enforced_teachers" }
-        });
+        const teacherSetting = await getPlatformSetting("sub_enforced_teachers");
         const isTeacherEnforced = teacherSetting?.value !== "false";
 
         if (isTeacherEnforced) {

@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from "@prisma/client";
+import { CACHED_MODELS, invalidateForModel } from "../utils/platform-cache";
 
 declare global {
   // allow global var for dev hot-reload (Next/ts-node/etc.)
@@ -42,7 +43,7 @@ const runtimeDatabaseUrl = buildRuntimeDatabaseUrl(process.env.DATABASE_URL);
 
 // One PrismaClient per process. Cached on globalThis so hot-reload (ts-node-dev)
 // and any accidental double import reuse the same pool instead of opening a new one.
-const prisma =
+const basePrisma =
   global.prisma ??
   new PrismaClient({
     ...(runtimeDatabaseUrl ? { datasources: { db: { url: runtimeDatabaseUrl } } } : {}),
@@ -52,7 +53,42 @@ const prisma =
         : ["error"],
   });
 
-global.prisma = prisma;
+global.prisma = basePrisma;
+
+const WRITE_OPERATIONS = new Set([
+  "create",
+  "createMany",
+  "createManyAndReturn",
+  "update",
+  "updateMany",
+  "updateManyAndReturn",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
+
+// Invalidate the in-memory reference-data cache on every write to a cached model.
+// Invalidated both before and after the write so a concurrent read cannot re-cache old data.
+const prisma = basePrisma.$extends({
+  name: "platform-cache-invalidation",
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        if (!CACHED_MODELS.has(model) || !WRITE_OPERATIONS.has(operation)) {
+          return query(args);
+        }
+        invalidateForModel(model);
+        try {
+          return await query(args);
+        } finally {
+          invalidateForModel(model);
+        }
+      },
+    },
+  },
+  // A query-only extension keeps the PrismaClient runtime API (minus $on/$use, which are
+  // only called on basePrisma). Cast so existing Prisma.TransactionClient signatures still type-check.
+}) as unknown as PrismaClient;
 
 // Single-flight reconnect promise: guarantees only one reconnect is ever in flight
 let reconnectPromise: Promise<void> | null = null;
@@ -94,7 +130,7 @@ export async function performReconnect(): Promise<void> {
 }
 
 // Listen to Prisma's error events for observability
-prisma.$on("error" as never, (err: unknown) => {
+basePrisma.$on("error" as never, (err: unknown) => {
   console.error("[DB Event] Prisma engine error encountered:", err);
 });
 
