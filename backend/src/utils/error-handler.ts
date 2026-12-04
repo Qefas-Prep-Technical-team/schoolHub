@@ -1,6 +1,9 @@
 import { Response } from "express";
 import fs from "fs";
 
+/** Seconds a client should wait before retrying after a connection-pool timeout (P2024). */
+export const POOL_TIMEOUT_RETRY_AFTER_SECONDS = "2";
+
 /**
  * A centralized error handler that logs the error securely to the console
  * with a timestamp and location, while returning a sanitized response to the frontend.
@@ -16,12 +19,17 @@ export const handleError = (res: Response, error: unknown, location: string) => 
   console.error(`[${timestamp}] ERROR in ${location}`);
   console.error(`======================================================`);
 
+  // Async append: a synchronous write per error blocks the event loop during error storms.
+  const appendLog = (line: string) => {
+    fs.promises.appendFile("error-log.txt", line + "\n").catch(() => {});
+  };
+
   if (error instanceof Error) {
     console.error(error.stack || error.message);
-    fs.appendFileSync("error-log.txt", (error.stack || error.message) + "\n");
+    appendLog(error.stack || error.message);
   } else {
     console.error(error);
-    fs.appendFileSync("error-log.txt", JSON.stringify(error) + "\n");
+    appendLog(JSON.stringify(error));
   }
   console.error(`======================================================\n`);
 
@@ -67,6 +75,11 @@ export const handleError = (res: Response, error: unknown, location: string) => 
   }
 
   const finalStatus = errObj?.code === "WRONG_PORTAL" ? 403 : statusCode;
+
+  // Pool exhausted (P2024): tell clients to back off briefly instead of retrying immediately.
+  if (errObj?.code === "P2024") {
+    res.setHeader("Retry-After", POOL_TIMEOUT_RETRY_AFTER_SECONDS);
+  }
 
   return res.status(finalStatus).json(responsePayload);
 };

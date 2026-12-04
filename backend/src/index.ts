@@ -10,6 +10,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import route from "./routes/index";
+import { POOL_TIMEOUT_RETRY_AFTER_SECONDS } from "./utils/error-handler";
 import cookieParser from "cookie-parser";
 import http from "http";
 import { initSocket } from "./socket";
@@ -68,8 +69,14 @@ app.use(
   ) => {
     console.error("Internal Server Error:", err);
 
-    const status = err.status || 500;
+    // Prisma pool exhausted (P2024): 503 + Retry-After so clients back off briefly.
+    const isPoolTimeout = err?.code === "P2024";
+    const status = isPoolTimeout ? 503 : err.status || 500;
     let message = err.message || "Internal Server Error";
+    if (isPoolTimeout) {
+      res.setHeader("Retry-After", POOL_TIMEOUT_RETRY_AFTER_SECONDS);
+      message = "The server is busy. Please retry in a moment.";
+    }
 
     // Sanitize technical errors to prevent leaking database paths/details
     if (

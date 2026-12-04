@@ -194,77 +194,57 @@ export function isPrismaConnectionError(error: unknown): boolean {
   );
 }
 
+/** Prisma error codes worth one quick retry: the connection itself dropped or could not be opened. */
+const TRANSIENT_CONNECTION_CODES = new Set(["P1001", "P1002", "P1017"]);
+
+/** True only for transient connection failures (P1001, P1002, P1017). */
+export function isTransientConnectionError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    TRANSIENT_CONNECTION_CODES.has(error.code)
+  );
+}
+
+/** True when Prisma could not get a connection from its client-side pool in time (P2024). */
+export function isPoolTimeoutError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) return error.code === "P2024";
+  return (error as { code?: unknown } | null)?.code === "P2024";
+}
+
+const MAX_RETRY_ATTEMPTS = 2;
+
 /**
- * Wraps a Prisma operation with single-flight automatic reconnect-and-retry logic.
- * Retries up to `maxAttempts` times with exponential backoff and randomized jitter.
- * Exclusively triggers reconnection for real connection errors.
+ * Runs a Prisma operation, retrying ONCE on a transient connection error (P1001/P1002/P1017)
+ * after a short jittered backoff. Everything else, including pool timeouts (P2024), fails fast:
+ * retrying while the pool is saturated only holds a slot longer and makes the queue worse.
+ * Prisma reopens dropped connections lazily, so no pool-wide disconnect/reconnect is done here.
  */
 export async function withRetry<T>(
   operation: () => Promise<T>,
   label = "prisma operation",
-  maxAttempts = 3
+  maxAttempts = MAX_RETRY_ATTEMPTS,
 ): Promise<T> {
-  // If a reconnect is currently running, wait for it first
-  if (reconnectPromise) {
-    console.log(`[DB] Operation "${label}" waiting for existing single-flight reconnect to finish...`);
-    try {
-      await reconnectPromise;
-    } catch {
-      // If it failed, loop below will attempt its own guarded reconnect cycle
-    }
-  }
+  const attempts = Math.min(Math.max(1, maxAttempts), MAX_RETRY_ATTEMPTS);
 
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  for (let attempt = 1; ; attempt++) {
     try {
       const result = await operation();
       consecutiveConnectionErrors = 0;
       return result;
     } catch (error) {
-      lastError = error;
-
-      const isConnError = isPrismaConnectionError(error);
-
-      // Log full error details on first failure or when connection error occurs
-      if (attempt === 1 || isConnError) {
-        console.error(`[DB] Operation "${label}" failed on attempt ${attempt}/${maxAttempts}. (isConnectionError: ${isConnError})`, {
-          name: (error as Error)?.name,
-          message: (error as Error)?.message,
-          code: (error as Record<string, unknown>)?.code,
-          meta: (error as Record<string, unknown>)?.meta,
-          stack: (error as Error)?.stack,
-        });
-      }
-
-      // Do NOT retry or reconnect if this is not a connection-level error
-      if (!isConnError || attempt === maxAttempts) {
+      if (!isTransientConnectionError(error) || attempt >= attempts) {
+        if (isTransientConnectionError(error)) consecutiveConnectionErrors++;
         throw error;
       }
 
       consecutiveConnectionErrors++;
-
-      // Exponential backoff with jitter: (500 * 2^(attempt - 1)) + (0 to 300ms random)
-      const baseDelay = 500 * Math.pow(2, attempt - 1); // 500ms, 1000ms, 2000ms
-      const jitter = Math.floor(Math.random() * 300);
-      const backoffMs = baseDelay + jitter;
-
+      const backoffMs = 100 + Math.floor(Math.random() * 150);
       console.warn(
-        `[DB] Connection error on "${label}" (attempt ${attempt}/${maxAttempts}). Waiting ${backoffMs}ms before single-flight reconnect...`
+        `[DB] Transient connection error on "${label}" (${(error as { code?: string }).code}); retrying once in ${backoffMs}ms`,
       );
-
       await new Promise((res) => setTimeout(res, backoffMs));
-
-      try {
-        await performReconnect();
-        console.log(`[DB] Reconnect complete. Retrying "${label}" (attempt ${attempt + 1}/${maxAttempts})...`);
-      } catch (reconnectErr) {
-        console.error(`[DB] Single-flight reconnect failed on attempt ${attempt}:`, reconnectErr);
-      }
     }
   }
-
-  throw lastError;
 }
 
 export default prisma;

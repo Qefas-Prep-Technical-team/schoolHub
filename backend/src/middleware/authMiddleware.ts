@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import prisma, { withRetry } from "../config/database";
+import prisma, { isPoolTimeoutError, withRetry } from "../config/database";
+import { POOL_TIMEOUT_RETRY_AFTER_SECONDS } from "../utils/error-handler";
 
 // ─── In-memory session cache ──────────────────────────────────────────────────
 // Short-lived cache to avoid hitting the DB on every request.
@@ -482,6 +483,9 @@ export const authenticateToken = async (
       stack: error?.stack,
     });
 
+    if (isPoolTimeoutError(error)) {
+      res.setHeader("Retry-After", POOL_TIMEOUT_RETRY_AFTER_SECONDS);
+    }
     return res.status(503).json({
       success: false,
       code: "SERVICE_UNAVAILABLE",
