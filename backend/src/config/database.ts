@@ -6,16 +6,53 @@ declare global {
   var prisma: PrismaClient | undefined;
 }
 
+/**
+ * Default per-instance pool size when DATABASE_URL does not set connection_limit.
+ * Keep (instances x limit) small: Supavisor multiplexes onto few real Postgres
+ * connections, and every extra client connection costs a pgbouncer.get_auth call.
+ */
+const DEFAULT_CONNECTION_LIMIT = process.env.DB_CONNECTION_LIMIT || "5";
+
+/**
+ * Ensures the runtime connection string targets the transaction pooler correctly.
+ * Explicit values already in the URL are never overridden; only missing params are added.
+ */
+export function buildRuntimeDatabaseUrl(raw: string | undefined): string | undefined {
+  if (!raw) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.port === "6543") {
+      if (!url.searchParams.has("pgbouncer")) url.searchParams.set("pgbouncer", "true");
+      if (!url.searchParams.has("connection_limit")) {
+        url.searchParams.set("connection_limit", DEFAULT_CONNECTION_LIMIT);
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      console.warn(
+        "[DB] DATABASE_URL is not using the Supavisor transaction pooler (port 6543). " +
+          "Use the pooled URL at runtime and keep DIRECT_URL for migrations only.",
+      );
+    }
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+const runtimeDatabaseUrl = buildRuntimeDatabaseUrl(process.env.DATABASE_URL);
+
+// One PrismaClient per process. Cached on globalThis so hot-reload (ts-node-dev)
+// and any accidental double import reuse the same pool instead of opening a new one.
 const prisma =
   global.prisma ??
   new PrismaClient({
+    ...(runtimeDatabaseUrl ? { datasources: { db: { url: runtimeDatabaseUrl } } } : {}),
     log:
       process.env.NODE_ENV === "development"
         ? ["query", "info", "warn", "error"]
         : ["error"],
   });
 
-if (process.env.NODE_ENV === "development") global.prisma = prisma;
+global.prisma = prisma;
 
 // Single-flight reconnect promise: guarantees only one reconnect is ever in flight
 let reconnectPromise: Promise<void> | null = null;
