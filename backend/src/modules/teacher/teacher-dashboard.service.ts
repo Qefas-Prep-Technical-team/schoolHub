@@ -108,32 +108,48 @@ export const getTeacherDashboardStatsService = async (teacherId: string, schoolI
         };
     }
 
-    // 2. Fetch raw data to aggregate in-memory (prevents multiple slow full-table scans on unindexed classId)
+    // 2. Aggregate in the database instead of loading every grade/attendance row
     const [
         enrollmentCount,
-        rawGrades,
-        rawAttendances
+        gradeTotalsByStudent,
+        recentGrades,
+        attendanceByStatus
     ] = await Promise.all([
         prisma.classEnrollment.count({
             where: { classId: { in: assignedClassIds } },
         }),
 
-        prisma.grade.findMany({
+        // Per-student score/maxMarks totals (top students + overall average)
+        prisma.grade.groupBy({
+            by: ["studentId"],
             where: { classId: { in: assignedClassIds } },
-            select: { studentId: true, score: true, maxMarks: true, createdAt: true },
+            _sum: { score: true, maxMarks: true },
         }),
 
-        prisma.attendance.findMany({
+        // Grade distribution only uses the 200 most recent grades
+        prisma.grade.findMany({
+            where: { classId: { in: assignedClassIds } },
+            select: { score: true, maxMarks: true },
+            orderBy: { createdAt: "desc" },
+            take: 200,
+        }),
+
+        prisma.attendance.groupBy({
+            by: ["status"],
             where: {
                 classId: { in: assignedClassIds },
                 date: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
             },
-            select: { status: true },
+            _count: { _all: true },
         })
     ]);
 
-    const totalAttendance = rawAttendances.length;
-    const presentCount = rawAttendances.filter(a => a.status === "present" || (a.status as any) === "PRESENT").length;
+    let totalAttendance = 0;
+    let presentCount = 0;
+    attendanceByStatus.forEach(a => {
+        totalAttendance += a._count._all;
+        if (a.status === "present" || (a.status as any) === "PRESENT") presentCount += a._count._all;
+    });
     const attendanceRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 0;
 
     // 4. Process Performance
@@ -141,14 +157,12 @@ export const getTeacherDashboardStatsService = async (teacherId: string, schoolI
     let totalMaxMarks = 0;
     const studentMap = new Map<string, { score: number; maxMarks: number }>();
 
-    rawGrades.forEach(g => {
-        totalScore += (g.score || 0);
-        totalMaxMarks += (g.maxMarks || 0);
-
-        if (!studentMap.has(g.studentId)) studentMap.set(g.studentId, { score: 0, maxMarks: 0 });
-        const s = studentMap.get(g.studentId)!;
-        s.score += (g.score || 0);
-        s.maxMarks += (g.maxMarks || 0);
+    gradeTotalsByStudent.forEach(g => {
+        const score = g._sum.score || 0;
+        const maxMarks = g._sum.maxMarks || 0;
+        totalScore += score;
+        totalMaxMarks += maxMarks;
+        studentMap.set(g.studentId, { score, maxMarks });
     });
 
     let averageScore = 0;
@@ -237,9 +251,8 @@ export const getTeacherDashboardStatsService = async (teacherId: string, schoolI
 
     // 5. Process Distribution
     const distribution = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
-    // Sort grades by createdAt desc for distribution limit
-    const distributionStats = [...rawGrades].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 200);
-    distributionStats.forEach((g) => {
+    // recentGrades is already the 200 most recent grades (createdAt desc)
+    recentGrades.forEach((g) => {
         if (g.maxMarks > 0) {
             const avg = (g.score / g.maxMarks) * 100;
             if (avg >= 70) distribution.A++;

@@ -71,9 +71,11 @@ export const getSchoolTodayAttendanceService = async (
     Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + 1),
   );
 
-  const records = await withRetry(
+  // Count rows per (class, status) in the database instead of loading every row
+  const counts = await withRetry(
     () =>
-      prisma.attendance.findMany({
+      prisma.attendance.groupBy({
+        by: ["classId", "status"],
         where: {
           class: { schoolId: resolvedId },
           date: {
@@ -81,18 +83,23 @@ export const getSchoolTodayAttendanceService = async (
             lt: nextDate,
           },
         },
-        select: {
-          classId: true,
-          status: true,
-          class: {
-            select: { name: true, section: true },
-          },
-        },
+        _count: { _all: true },
       }),
     "school.getSchoolTodayAttendanceService",
   );
 
-  if (records.length === 0) return [];
+  if (counts.length === 0) return [];
+
+  const classIds = Array.from(new Set(counts.map((c) => c.classId)));
+  const classRows = await withRetry(
+    () =>
+      prisma.class.findMany({
+        where: { id: { in: classIds } },
+        select: { id: true, name: true, section: true },
+      }),
+    "school.getSchoolTodayAttendanceService.classes",
+  );
+  const classById = new Map(classRows.map((c) => [c.id, c]));
 
   const grouped = new Map<
     string,
@@ -105,12 +112,12 @@ export const getSchoolTodayAttendanceService = async (
     }
   >();
 
-  for (const r of records) {
+  for (const r of counts) {
+    const cls = classById.get(r.classId);
+    if (!cls) continue; // attendance requires a class (FK), so this never happens in practice
     if (!grouped.has(r.classId)) {
       grouped.set(r.classId, {
-        className: r.class.section
-          ? `${r.class.name} (${r.class.section})`
-          : r.class.name,
+        className: cls.section ? `${cls.name} (${cls.section})` : cls.name,
         present: 0,
         absent: 0,
         late: 0,
@@ -118,11 +125,12 @@ export const getSchoolTodayAttendanceService = async (
       });
     }
     const entry = grouped.get(r.classId)!;
-    entry.total++;
+    const n = r._count._all;
+    entry.total += n;
     const s = r.status.toLowerCase();
-    if (s === "present") entry.present++;
-    else if (s === "absent") entry.absent++;
-    else if (s === "late") entry.late++;
+    if (s === "present") entry.present += n;
+    else if (s === "absent") entry.absent += n;
+    else if (s === "late") entry.late += n;
   }
 
   return Array.from(grouped.entries()).map(([classId, d]) => ({
