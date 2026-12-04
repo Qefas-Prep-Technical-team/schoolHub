@@ -1,4 +1,5 @@
 import { hasActiveSchoolAccess } from "utils/school-access";
+import { STUDENT_SAFE_OMIT, TEACHER_SAFE_OMIT, PARENT_SAFE_OMIT } from "../../utils/safe-user-fields";
 import prisma from "../../config/database";
 import { enforceClassLimit } from "../subscription/quota.helpers";
 import { generateUniqueClassCode } from "../../utils/class-code-generator";
@@ -105,10 +106,10 @@ export const createClassService = async ({
       },
       include: {
         school: true,
-        teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-        subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+        teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+        subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
         departments: { include: { department: true } },
-        enrollments: { include: { student: true } },
+        enrollments: { include: { student: { omit: STUDENT_SAFE_OMIT } } },
       },
     });
 
@@ -182,10 +183,10 @@ export const createClassService = async ({
       },
       include: {
         school: true,
-        teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-        subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+        teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+        subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
         departments: { include: { department: true } },
-        enrollments: { include: { student: true } },
+        enrollments: { include: { student: { omit: STUDENT_SAFE_OMIT } } },
       },
     });
   }
@@ -241,9 +242,9 @@ export const createClassService = async ({
     },
     include: {
       school: true,
-      teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-      subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
-      enrollments: { include: { student: true } },
+      teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+      subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
+      enrollments: { include: { student: { omit: STUDENT_SAFE_OMIT } } },
     },
   });
 };
@@ -512,20 +513,20 @@ export const getClassesService = async ({
         class: {
           include: {
             school: true,
-            teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
+            teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
             subjects: {
               include: {
                 subject: {
                   include: {
-                    teacher: true,
-                    teacherSubjects: { include: { teacher: true } },
+                    teacher: { omit: TEACHER_SAFE_OMIT },
+                    teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } },
                     departments: { include: { department: true } },
                   },
                 },
               },
             },
             departments: { include: { department: true } },
-            enrollments: { include: { student: true } },
+            enrollments: { include: { student: { omit: STUDENT_SAFE_OMIT } } },
             timetablePeriods: { select: { day: true, startTime: true, endTime: true, subject: { select: { name: true } } } },
           },
         },
@@ -542,14 +543,14 @@ export const getSingleClassService = async (classId: string) => {
     where: { id: classId },
     include: {
       school: true,
-      teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
+      teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
       subjects: {
         include: {
           subject: {
             include: {
-              teacher: true,
+              teacher: { omit: TEACHER_SAFE_OMIT },
               teacherSubjects: {
-                include: { teacher: true }
+                include: { teacher: { omit: TEACHER_SAFE_OMIT } }
               },
               departments: {
                 include: {
@@ -581,6 +582,7 @@ export const getSingleClassService = async (classId: string) => {
       enrollments: {
         include: {
           student: {
+            omit: STUDENT_SAFE_OMIT,
             include: {
               department: true
             }
@@ -649,7 +651,7 @@ export const getSingleClassService = async (classId: string) => {
       quizzes: true,
       behaviourAlerts: {
         include: {
-          student: true,
+          student: { omit: STUDENT_SAFE_OMIT },
         },
       },
 
@@ -758,8 +760,8 @@ export const previewClassByCodeService = async (classCode: string) => {
     },
     include: {
       school: true,
-      teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-      subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+      teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+      subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
       departments: { include: { department: true } },
       enrollments: true,
     },
@@ -789,8 +791,8 @@ export const previewClassByIdService = async (id: string) => {
     },
     include: {
       school: true,
-      teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-      subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+      teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+      subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
       departments: { include: { department: true } },
       enrollments: true,
     },
@@ -836,8 +838,8 @@ export const requestToJoinClassService = async ({
     },
     include: {
       school: true,
-      teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-      subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+      teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+      subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
     },
   });
 
@@ -1136,7 +1138,7 @@ export const attachSubjectsToClassService = async ({
       subjects: {
         include: {
           subject: {
-            include: { teacher: true },
+            include: { teacher: { omit: TEACHER_SAFE_OMIT } },
           },
         },
       },
@@ -1205,10 +1207,10 @@ export const updateClassService = async ({
     },
     include: {
       school: true,
-      teachers: { include: { teacher: { include: { subjects: true, teacherSubjects: true } } } },
-      subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+      teachers: { include: { teacher: { omit: TEACHER_SAFE_OMIT, include: { subjects: true, teacherSubjects: true } } } },
+      subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
       departments: { include: { department: true } },
-      enrollments: { include: { student: true } },
+      enrollments: { include: { student: { omit: STUDENT_SAFE_OMIT } } },
     },
   });
 
@@ -1351,7 +1353,7 @@ export const replaceClassSubjectsService = async ({
   return prisma.class.findUnique({
     where: { id: classId },
     include: {
-      subjects: { include: { subject: { include: { teacher: true, teacherSubjects: { include: { teacher: true } } } } } },
+      subjects: { include: { subject: { include: { teacher: { omit: TEACHER_SAFE_OMIT }, teacherSubjects: { include: { teacher: { omit: TEACHER_SAFE_OMIT } } } } } } },
     },
   });
 };
@@ -1561,12 +1563,13 @@ export const sendClassAnnouncementService = async (
       enrollments: {
         include: {
           student: {
-            include: { parentLinks: { include: { parent: true } } },
+            omit: STUDENT_SAFE_OMIT,
+            include: { parentLinks: { include: { parent: { omit: PARENT_SAFE_OMIT } } } },
           },
         },
       },
       teachers: {
-        include: { teacher: true }
+        include: { teacher: { omit: TEACHER_SAFE_OMIT } }
       }
     },
   });

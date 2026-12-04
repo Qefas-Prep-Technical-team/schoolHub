@@ -1,4 +1,5 @@
 import prisma, { withRetry } from "../../config/database";
+import { STUDENT_SAFE_OMIT } from "../../utils/safe-user-fields";
 import { runThrottled } from "../../utils/throttle";
 import { generateStudentPerformanceInsight } from "./exam-ai.service";
 import { AssessmentStatus, ExamAttemptStatus, UserRole, GradeStatus } from "@prisma/client";
@@ -812,7 +813,7 @@ export const scoreExamAttemptService = async ({
           status: ExamAttemptStatus.SCORED,
         },
         include: {
-          student: true,
+          student: { omit: STUDENT_SAFE_OMIT },
           exam: true,
           subjectExamAttempts: {
             include: {
@@ -972,7 +973,7 @@ export const getExamResultService = async ({
       },
     },
     include: {
-      student: true,
+      student: { omit: STUDENT_SAFE_OMIT },
       exam: {
         include: {
           class: true,
@@ -1427,7 +1428,7 @@ export const getExamAttemptsService = async ({
       exam: schoolId ? { schoolId } : undefined,
     },
     include: {
-      student: true,
+      student: { omit: STUDENT_SAFE_OMIT },
       grades: true,
       exam: {
         include: {
