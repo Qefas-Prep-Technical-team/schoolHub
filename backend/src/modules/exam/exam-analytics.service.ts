@@ -148,67 +148,39 @@ export const getStudentGlobalStatsService = async ({
 }: {
   studentId: string;
 }) => {
-  // 1. Get the student's primary class
-  const enrollment = await prisma.classEnrollment.findFirst({
-    where: { studentId },
-    include: { class: true },
-  });
+  // Independent queries run in pairs (at most 2 pooled connections per request),
+  // and only the columns/aggregates the response needs are fetched.
+
+  // Stage 1: primary class + the student's school and class memberships
+  const [enrollment, student] = await Promise.all([
+    prisma.classEnrollment.findFirst({
+      where: { studentId },
+      select: { classId: true },
+    }),
+    prisma.student.findUnique({
+      where: { id: studentId },
+      select: { schoolId: true, classes: { select: { classId: true } } },
+    }),
+  ]);
 
   const classId = enrollment?.classId;
 
-  // 2. Get all graded attempts for this student
-  const studentAttempts = await prisma.examAttempt.findMany({
-    where: { studentId, status: "SCORED" },
-  });
+  // Stage 2: the student's own scored attempts (two numeric columns) + class size
+  const [studentAttempts, classSize] = await Promise.all([
+    prisma.examAttempt.findMany({
+      where: { studentId, status: "SCORED" },
+      select: { totalScore: true, totalMarks: true },
+    }),
+    classId ? prisma.classEnrollment.count({ where: { classId } }) : Promise.resolve(0),
+  ]);
 
   const completedCount = studentAttempts.length;
   const totalScore = studentAttempts.reduce((sum, a) => sum + Number(a.totalScore || 0), 0);
   const totalPossible = studentAttempts.reduce((sum, a) => sum + Number(a.totalMarks || 1), 0);
   const averageScore = totalPossible > 0 ? (totalScore / totalPossible) * 100 : 0;
 
-  // 3. Calculate rank in class if classId exists
-  let overallRank = 0;
-  let totalStudentsInClass = 0;
-
-  if (classId) {
-    const classEnrollments = await prisma.classEnrollment.findMany({
-      where: { classId },
-      select: { studentId: true },
-    });
-    totalStudentsInClass = classEnrollments.length;
-
-    const classStudentIds = classEnrollments.map((e) => e.studentId);
-
-    // Get total points for ALL students in this class
-    const allClassAttempts = await prisma.examAttempt.findMany({
-      where: {
-        studentId: { in: classStudentIds },
-        status: "SCORED",
-      },
-      select: {
-        studentId: true,
-        totalScore: true,
-      },
-    });
-
-    const studentPointsMap: Record<string, number> = {};
-    allClassAttempts.forEach((attempt) => {
-      studentPointsMap[attempt.studentId] = (studentPointsMap[attempt.studentId] || 0) + Number(attempt.totalScore || 0);
-    });
-
-    const sortedStudents = Object.entries(studentPointsMap)
-      .sort(([, a], [, b]) => b - a);
-
-    const rankIndex = sortedStudents.findIndex(([id]) => id === studentId);
-    overallRank = rankIndex !== -1 ? rankIndex + 1 : 0;
-  }
-
-  // 4. Calculate Upcoming count
+  // 4. Upcoming count inputs
   // (We'll count published exams for student's connected classes or school-wide that have no started attempt)
-  const student = await prisma.student.findUnique({
-    where: { id: studentId },
-    select: { schoolId: true, departmentId: true, classes: { select: { classId: true } } }
-  });
   const studentClassIds = student?.classes?.map(c => c.classId) || (classId ? [classId] : []);
   const resolvedSchoolId = student?.schoolId;
 
@@ -220,14 +192,44 @@ export const getStudentGlobalStatsService = async ({
     upcomingOr.push({ schoolId: resolvedSchoolId, scope: "SCHOOL", classId: null });
   }
 
-  const upcomingExamsCount = upcomingOr.length > 0 ? await prisma.exam.count({
-    where: {
-      status: "PUBLISHED",
-      OR: upcomingOr,
-      examAttempts: { none: { studentId } },
-      startDate: { gte: new Date() },
-    }
-  }) : 0;
+  // Stage 3: per-student score totals for the class (one row per student) + upcoming exams
+  const [classTotals, upcomingExamsCount] = await Promise.all([
+    classId
+      ? prisma.examAttempt.groupBy({
+          by: ["studentId"],
+          where: {
+            status: "SCORED",
+            student: { classes: { some: { classId } } },
+          },
+          _sum: { totalScore: true },
+        })
+      : Promise.resolve([]),
+    upcomingOr.length > 0
+      ? prisma.exam.count({
+          where: {
+            status: "PUBLISHED",
+            OR: upcomingOr,
+            examAttempts: { none: { studentId } },
+            startDate: { gte: new Date() },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
+
+  // 3. Rank in class by total points
+  let overallRank = 0;
+  let totalStudentsInClass = 0;
+
+  if (classId) {
+    totalStudentsInClass = classSize;
+
+    const sortedStudents = classTotals
+      .map((t) => [t.studentId, Number(t._sum.totalScore || 0)] as [string, number])
+      .sort(([, a], [, b]) => b - a);
+
+    const rankIndex = sortedStudents.findIndex(([id]) => id === studentId);
+    overallRank = rankIndex !== -1 ? rankIndex + 1 : 0;
+  }
 
   return {
     studentId,
