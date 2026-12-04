@@ -131,7 +131,17 @@ function userIdsFromWhere(model: string, where: unknown): string[] | null {
   return null;
 }
 
+/** True when a bulk write reports it changed no rows, so no cached auth result can be stale. */
+function bulkWriteChangedNothing(result: unknown): boolean {
+  if (Array.isArray(result)) return result.length === 0; // updateManyAndReturn
+  const count = (result as { count?: unknown } | null | undefined)?.count;
+  return typeof count === "number" && count === 0; // updateMany / deleteMany
+}
+
 function invalidateAuthForWrite(model: string, args: unknown, result: unknown): void {
+  // Bulk writes without a user id (e.g. stale-pointer cleanup) would otherwise clear the whole
+  // auth cache on every call even when they match no rows.
+  if (bulkWriteChangedNothing(result)) return;
   const ids =
     userIdsFromWhere(model, (args as { where?: unknown } | undefined)?.where) ??
     (() => {
