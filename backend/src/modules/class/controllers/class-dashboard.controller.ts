@@ -19,6 +19,9 @@ export const getClasses = async (req: Request, res: Response) => {
       currentUserId: req.user.id,
       currentUserType: req.user.userType,
       schoolId,
+      // Opt-in lightweight listing: `?students=none` drops each class's roster
+      // (use `_count.enrollments` for sizes). Default keeps the full response.
+      includeStudents: req.query.students !== "none",
     });
 
     return res.status(200).json({

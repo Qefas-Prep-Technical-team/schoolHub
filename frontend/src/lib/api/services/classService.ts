@@ -17,6 +17,14 @@ export const classService = {
     return response.data.data || [];
   },
 
+  /** Class list without per-class student rosters; use `_count.enrollments` for sizes. */
+  getClassSummaries: async (schoolId?: string) => {
+    const response = await apiClient.get("/classes", {
+      params: { ...(schoolId ? { schoolId } : {}), students: "none" },
+    });
+    return response.data.data || [];
+  },
+
   getSingleClass: async (id: string) => {
     const response = await apiClient.get(`/classes/${id}`);
     return response.data.data;

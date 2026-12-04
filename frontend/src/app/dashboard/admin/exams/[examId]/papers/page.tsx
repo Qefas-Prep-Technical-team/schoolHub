@@ -237,9 +237,9 @@ export default function ExamPapersPage() {
 
   // Fetch Classes for the selector
   const { data: classesData, isLoading: isLoadingClasses } = useQuery({
-    queryKey: ["school-classes", activeSchoolId],
+    queryKey: ["school-classes", activeSchoolId, "summary"],
     queryFn: async () => {
-      const { data } = await apiClient.get(`/classes?schoolId=${activeSchoolId}`);
+      const { data } = await apiClient.get(`/classes?schoolId=${activeSchoolId}&students=none`);
       return data.data || [];
     },
     enabled: isSettingsOpen && !!activeSchoolId,

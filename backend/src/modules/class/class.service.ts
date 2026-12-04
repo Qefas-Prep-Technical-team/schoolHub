@@ -348,10 +348,13 @@ export const getClassesService = async ({
   currentUserId,
   currentUserType,
   schoolId,
+  includeStudents = true,
 }: {
   currentUserId: string;
   currentUserType: UserRole;
   schoolId?: string;
+  /** When false, each class omits its `enrollments` roster; `_count.enrollments` still gives the size. */
+  includeStudents?: boolean;
 }) => {
   if (currentUserType === UserRole.ADMIN) {
     if (!schoolId) {
@@ -406,9 +409,10 @@ export const getClassesService = async ({
           },
         },
         departments: { include: { department: true } },
-        enrollments: {
-          include: { student: { select: SAFE_STUDENT_SELECT } },
-        },
+        enrollments: includeStudents
+          ? { include: { student: { select: SAFE_STUDENT_SELECT } } }
+          : false,
+        _count: { select: { enrollments: true, subjects: true } },
         timetablePeriods: {
           select: {
             day: true,
@@ -451,9 +455,10 @@ export const getClassesService = async ({
           },
         },
         departments: { include: { department: true } },
-        enrollments: {
-          include: { student: { select: SAFE_STUDENT_SELECT } },
-        },
+        enrollments: includeStudents
+          ? { include: { student: { select: SAFE_STUDENT_SELECT } } }
+          : false,
+        _count: { select: { enrollments: true, subjects: true } },
         timetablePeriods: {
           select: {
             day: true,
@@ -488,19 +493,22 @@ export const getClassesService = async ({
           teachers: { include: { teacher: { select: { id: true, name: true, email: true, bannerImage: true, gender: true } } } },
           subjects: { include: { subject: { include: { departments: { include: { department: true } } } } } },
           departments: { include: { department: true } },
-          enrollments: {
-            include: {
-              student: {
-                select: {
-                  id: true,
-                  name: true,
-                  studentCode: true,
-                  gender: true,
-                  status: true,
+          enrollments: includeStudents
+            ? {
+                include: {
+                  student: {
+                    select: {
+                      id: true,
+                      name: true,
+                      studentCode: true,
+                      gender: true,
+                      status: true,
+                    },
+                  },
                 },
-              },
-            },
-          },
+              }
+            : false,
+          _count: { select: { enrollments: true, subjects: true } },
           timetablePeriods: { select: { day: true, startTime: true, endTime: true, subject: { select: { name: true } } } },
         },
         orderBy: { name: "asc" },

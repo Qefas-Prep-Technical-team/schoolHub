@@ -192,9 +192,9 @@ export default function CreateExamForm() {
 
   // Fetch Classes
   const { data: classesData, isLoading: isLoadingClasses } = useQuery({
-    queryKey: ["school-classes", watchedSchoolId],
+    queryKey: ["school-classes", watchedSchoolId, "summary"],
     queryFn: async () => {
-      const { data } = await apiClient.get(`/classes?schoolId=${watchedSchoolId}`);
+      const { data } = await apiClient.get(`/classes?schoolId=${watchedSchoolId}&students=none`);
       return data.data || [];
     },
     enabled: !!watchedSchoolId,

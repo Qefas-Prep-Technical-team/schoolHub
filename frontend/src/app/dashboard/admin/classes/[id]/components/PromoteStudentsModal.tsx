@@ -73,8 +73,8 @@ const PromoteStudentsModal: React.FC<PromoteStudentsModalProps> = ({
 
   // Fetch all classes for the school to select the target class
   const { data: allClasses = [], isLoading: loadingClasses } = useQuery({
-    queryKey: ["school-classes", schoolId],
-    queryFn: () => classService.getClasses(schoolId),
+    queryKey: ["school-classes", schoolId, "summary"],
+    queryFn: () => classService.getClassSummaries(schoolId),
     enabled: isOpen && !!schoolId,
   });
 

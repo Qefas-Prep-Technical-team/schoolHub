@@ -70,9 +70,9 @@ export function PromoteStudentModal({
 
   // Query classes in the current school
   const { data: classesData, isLoading: isLoadingClasses } = useQuery({
-    queryKey: ["school-classes", schoolId],
+    queryKey: ["school-classes", schoolId, "summary"],
     queryFn: async () => {
-      const res = await classService.getClasses(schoolId);
+      const res = await classService.getClassSummaries(schoolId);
       return Array.isArray(res) ? (res as ClassOption[]) : [];
     },
     enabled: isOpen && !!schoolId,

@@ -435,9 +435,9 @@ export default function TeacherPaperDetailPage() {
 
   // Fetch Classes for the selector
   const { data: classesData = [] } = useQuery({
-    queryKey: ["school-classes", effectiveSchoolId],
+    queryKey: ["school-classes", effectiveSchoolId, "summary"],
     queryFn: async () => {
-      const { data } = await apiClient.get(`/classes?schoolId=${effectiveSchoolId}`);
+      const { data } = await apiClient.get(`/classes?schoolId=${effectiveSchoolId}&students=none`);
       return data.data || [];
     },
     enabled: !!effectiveSchoolId && isEditModalOpen,
