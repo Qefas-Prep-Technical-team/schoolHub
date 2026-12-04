@@ -99,7 +99,7 @@ app.use(
 const server = http.createServer(app);
 
 import { startCronJobs } from "./scripts/cron";
-import prisma from "./config/database";
+import prisma, { logPoolConfig } from "./config/database";
 
 // Initialize Socket.io
 initSocket(server);
@@ -110,6 +110,7 @@ initSocket(server);
 // error and exit with code 1 so the orchestrator can restart cleanly.
 async function bootstrap() {
   try {
+    logPoolConfig();
     console.log("[DB] Connecting to database on startup...");
     await prisma.$connect();
     console.log("[DB] ✅ Database connected successfully.");

@@ -8,11 +8,16 @@ declare global {
 }
 
 /**
- * Default per-instance pool size when DATABASE_URL does not set connection_limit.
- * Keep (instances x limit) small: Supavisor multiplexes onto few real Postgres
- * connections, and every extra client connection costs a pgbouncer.get_auth call.
+ * Prisma's client-side pool is configured from DATABASE_URL query params:
+ *   connection_limit  - max connections this instance opens to Supavisor
+ *   pool_timeout      - seconds a query waits for a free pooled connection before P2024
+ * Values in the URL always win. If absent, DB_CONNECTION_LIMIT / DB_POOL_TIMEOUT env vars
+ * are used; if those are absent too, Prisma's own defaults apply (nothing is hardcoded here).
+ * Recommended: connection_limit=20 for one instance, ~12 each for two (Supavisor queues
+ * them onto its 15 real Postgres connections).
  */
-const DEFAULT_CONNECTION_LIMIT = process.env.DB_CONNECTION_LIMIT || "5";
+const ENV_CONNECTION_LIMIT = process.env.DB_CONNECTION_LIMIT;
+const ENV_POOL_TIMEOUT = process.env.DB_POOL_TIMEOUT;
 
 /**
  * Ensures the runtime connection string targets the transaction pooler correctly.
@@ -24,8 +29,11 @@ export function buildRuntimeDatabaseUrl(raw: string | undefined): string | undef
     const url = new URL(raw);
     if (url.port === "6543") {
       if (!url.searchParams.has("pgbouncer")) url.searchParams.set("pgbouncer", "true");
-      if (!url.searchParams.has("connection_limit")) {
-        url.searchParams.set("connection_limit", DEFAULT_CONNECTION_LIMIT);
+      if (!url.searchParams.has("connection_limit") && ENV_CONNECTION_LIMIT) {
+        url.searchParams.set("connection_limit", ENV_CONNECTION_LIMIT);
+      }
+      if (!url.searchParams.has("pool_timeout") && ENV_POOL_TIMEOUT) {
+        url.searchParams.set("pool_timeout", ENV_POOL_TIMEOUT);
       }
     } else if (process.env.NODE_ENV === "production") {
       console.warn(
@@ -40,6 +48,36 @@ export function buildRuntimeDatabaseUrl(raw: string | undefined): string | undef
 }
 
 const runtimeDatabaseUrl = buildRuntimeDatabaseUrl(process.env.DATABASE_URL);
+
+/** Effective pool settings parsed from the runtime URL (null = Prisma default). */
+export const poolConfig = (() => {
+  try {
+    const url = new URL(runtimeDatabaseUrl || "");
+    const num = (k: string) => {
+      const v = url.searchParams.get(k);
+      return v && !Number.isNaN(Number(v)) ? Number(v) : null;
+    };
+    return {
+      host: url.hostname,
+      port: url.port,
+      pgbouncer: url.searchParams.get("pgbouncer") === "true",
+      connectionLimit: num("connection_limit"),
+      poolTimeoutSeconds: num("pool_timeout"),
+    };
+  } catch {
+    return { host: "?", port: "?", pgbouncer: false, connectionLimit: null, poolTimeoutSeconds: null };
+  }
+})();
+
+/** Logs the effective pool settings (never the credentials). */
+export function logPoolConfig(): void {
+  const { host, port, pgbouncer, connectionLimit, poolTimeoutSeconds } = poolConfig;
+  console.log(
+    `[DB] Pool config: host=${host}:${port} pgbouncer=${pgbouncer} ` +
+      `connection_limit=${connectionLimit ?? "prisma default (2 x CPUs + 1)"} ` +
+      `pool_timeout=${poolTimeoutSeconds ?? "prisma default (10)"}s`,
+  );
+}
 
 // One PrismaClient per process. Cached on globalThis so hot-reload (ts-node-dev)
 // and any accidental double import reuse the same pool instead of opening a new one.
