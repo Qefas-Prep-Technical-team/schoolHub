@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import prisma, { isPoolTimeoutError, withRetry } from "../config/database";
 import { POOL_TIMEOUT_RETRY_AFTER_SECONDS } from "../utils/error-handler";
+import { markAuthQueriesDone } from "../utils/db-observability";
 
 import {
   authCacheToken,
@@ -453,6 +454,7 @@ export const authenticateToken = async (
       adminRole: adminRole || undefined,
     };
 
+    markAuthQueriesDone(); // dev-only query counting (no-op outside a counted request)
     next();
   } catch (error: any) {
     if (error instanceof jwt.TokenExpiredError) {

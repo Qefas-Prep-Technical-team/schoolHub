@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma } from "@prisma/client";
 import { CACHED_MODELS, invalidateForModel } from "../utils/platform-cache";
 import { invalidateAllAuthCache, invalidateUserAuthCache } from "../utils/session-cache";
+import { beginQuery, endQuery, setObservedConnectionLimit } from "../utils/db-observability";
 
 declare global {
   // allow global var for dev hot-reload (Next/ts-node/etc.)
@@ -69,6 +70,8 @@ export const poolConfig = (() => {
     return { host: "?", port: "?", pgbouncer: false, connectionLimit: null, poolTimeoutSeconds: null };
   }
 })();
+
+setObservedConnectionLimit(poolConfig.connectionLimit);
 
 /** Logs the effective pool settings (never the credentials). */
 export function logPoolConfig(): void {
@@ -148,15 +151,20 @@ function invalidateAuthForWrite(model: string, args: unknown, result: unknown): 
 const prisma = basePrisma.$extends({
   name: "platform-cache-invalidation",
   query: {
-    $allModels: {
-      async $allOperations({ model, operation, args, query }) {
+    // Top-level hook: sees model queries and raw SQL ($queryRaw etc., where model is undefined).
+    async $allOperations({ model, operation, args, query }) {
+      const startedAt = performance.now();
+      const inFlightAtStart = beginQuery();
+      try {
+        if (!model) return await query(args);
+
         if (AUTH_MODELS.has(model) && AUTH_INVALIDATING_OPERATIONS.has(operation)) {
           const result = await query(args);
           invalidateAuthForWrite(model, args, result);
           return result;
         }
         if (!CACHED_MODELS.has(model) || !WRITE_OPERATIONS.has(operation)) {
-          return query(args);
+          return await query(args);
         }
         invalidateForModel(model);
         try {
@@ -164,7 +172,9 @@ const prisma = basePrisma.$extends({
         } finally {
           invalidateForModel(model);
         }
-      },
+      } finally {
+        endQuery(model, operation, performance.now() - startedAt, inFlightAtStart);
+      }
     },
   },
   // A query-only extension keeps the PrismaClient runtime API (minus $on/$use, which are

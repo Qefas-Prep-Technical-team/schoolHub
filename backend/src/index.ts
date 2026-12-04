@@ -11,6 +11,7 @@ import cors from "cors";
 import helmet from "helmet";
 import route from "./routes/index";
 import { POOL_TIMEOUT_RETRY_AFTER_SECONDS } from "./utils/error-handler";
+import { getRequestQueryStats, runWithQueryCounter } from "./utils/db-observability";
 import cookieParser from "cookie-parser";
 import http from "http";
 import { initSocket } from "./socket";
@@ -56,6 +57,24 @@ app.get("/api", (req, res) => {
 app.get("/health", (req, res) => {
   res.status(200).send("OK");
 });
+
+// Development only: count DB queries per authenticated request (auth vs handler).
+if (process.env.NODE_ENV === "development") {
+  app.use("/api", (req, res, next) => {
+    runWithQueryCounter(() => {
+      const stats = getRequestQueryStats();
+      res.on("finish", () => {
+        if (stats && stats.authQueries !== null) {
+          console.log(
+            `[DB count] ${req.method} ${req.originalUrl} -> ${stats.total} queries ` +
+              `(auth ${stats.authQueries}, handler ${stats.total - stats.authQueries})`,
+          );
+        }
+      });
+      next();
+    });
+  });
+}
 
 app.use("/api", route);
 
