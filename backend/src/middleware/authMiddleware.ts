@@ -3,38 +3,30 @@ import jwt from "jsonwebtoken";
 import prisma, { isPoolTimeoutError, withRetry } from "../config/database";
 import { POOL_TIMEOUT_RETRY_AFTER_SECONDS } from "../utils/error-handler";
 
-// ─── In-memory session cache ──────────────────────────────────────────────────
-// Short-lived cache to avoid hitting the DB on every request.
-// This is the primary fix for random logouts caused by pgBouncer connection drops.
-const sessionCache = new Map<string, { valid: boolean; schoolId?: string; tenantId?: string; name?: string; email?: string; role?: string; adminRole?: string; expiresAt: number }>();
-const SESSION_CACHE_TTL_MS = 30_000; // 30 seconds
+import {
+  authCacheToken,
+  getCachedAuthUser,
+  hasCachedSession,
+  invalidateAllAuthCache,
+  invalidateUserAuthCache,
+  setCachedAuthUser,
+  setCachedSession,
+} from "../utils/session-cache";
 
-function getCachedSession(userId: string, userType: string) {
-  const key = `${userId}:${userType}`;
-  const cached = sessionCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached;
-  sessionCache.delete(key);
-  return null;
-}
+// ─── In-memory auth caches (30s, LRU 10k) ─────────────────────────────────────
+// See utils/session-cache.ts. Only successful lookups are cached, and Prisma writes to
+// refresh_tokens / user tables invalidate the affected user automatically.
 
-function setCachedSession(userId: string, userType: string, data: { valid: boolean; schoolId?: string; tenantId?: string; name?: string; email?: string; role?: string; adminRole?: string }) {
-  sessionCache.set(`${userId}:${userType}`, { ...data, expiresAt: Date.now() + SESSION_CACHE_TTL_MS });
-}
-
-export function invalidateSessionCache(userId?: string, userType?: string) {
-  if (userId && userType) {
-    sessionCache.delete(`${userId}:${userType}`);
-    return;
-  }
+/**
+ * Drops cached auth state (user lookup and session check, every device) for a user.
+ * The userType argument is accepted for existing callers; all of the user's entries are dropped.
+ */
+export function invalidateSessionCache(userId?: string, _userType?: string) {
   if (userId) {
-    for (const key of sessionCache.keys()) {
-      if (key.startsWith(`${userId}:`)) {
-        sessionCache.delete(key);
-      }
-    }
+    invalidateUserAuthCache(userId);
     return;
   }
-  sessionCache.clear();
+  invalidateAllAuthCache();
 }
 
 // Only the columns the middleware reads: never load password hashes, 2FA secrets or tokens here.
@@ -83,17 +75,12 @@ export const authenticateToken = async (
     let adminRole: string | undefined;
     let userExists = false;
 
-    // ── Cache check: skip DB on hot path ──────────────────────────────────
-    const cached = getCachedSession(decoded.userId, decoded.userType);
+    // Captured before any lookup so a result racing with an invalidation is not cached.
+    const cacheToken = authCacheToken(decoded.userId);
+
+    // ── Cache check: skip DB on hot path (only active users are ever cached) ──
+    const cached = getCachedAuthUser(decoded.userId, decoded.userType);
     if (cached) {
-      if (!cached.valid) {
-        console.warn(`[authMiddleware] 401 Issued | code=USER_INACTIVE | userId=${decoded.userId} | route=${req.originalUrl}`);
-        return res.status(401).json({
-          success: false,
-          code: "USER_INACTIVE",
-          message: "User account no longer exists in the database. Please log in again.",
-        });
-      }
       userExists = true;
       schoolId = cached.schoolId;
       tenantId = cached.tenantId;
@@ -332,7 +319,15 @@ export const authenticateToken = async (
         }
       }
 
-      setCachedSession(decoded.userId, decoded.userType, { valid: userExists, schoolId, tenantId, name: userName, email: userEmail, role: userRole, adminRole });
+      // Never cache a failed lookup: missing/inactive users are re-checked every time.
+      if (userExists) {
+        setCachedAuthUser(
+          decoded.userId,
+          decoded.userType,
+          { schoolId, tenantId, name: userName, email: userEmail, role: userRole, adminRole },
+          cacheToken,
+        );
+      }
     }
 
     if (!userExists) {
@@ -384,11 +379,14 @@ export const authenticateToken = async (
       }
     }
 
-    // Check if the session/device is still authorized and not revoked
-    const deviceModel = req.header("x-device-model");
-    let activeSession = null;
+    // Check if the session/device is still authorized and not revoked.
+    // A positive result is cached for 30s per user + device; any refresh_tokens write for the
+    // user (logout, rotation, revocation) or a user-record write (password change) drops it.
+    const deviceModel = req.header("x-device-model") || undefined;
+    const sessionCached = hasCachedSession(decoded.userId, deviceModel);
+    let activeSession: { id: string; deviceModel: string | null } | null = null;
 
-    if (deviceModel) {
+    if (!sessionCached && deviceModel) {
       activeSession = await withRetry(
         () =>
           prisma.refreshToken.findFirst({
@@ -404,8 +402,8 @@ export const authenticateToken = async (
       );
     }
 
-    // Fallback: Check for any valid active session for this user
-    if (!activeSession) {
+    // Fallback (only if the device lookup found nothing): any valid session for this user
+    if (!sessionCached && !activeSession) {
       activeSession = await withRetry(
         () =>
           prisma.refreshToken.findFirst({
@@ -430,7 +428,11 @@ export const authenticateToken = async (
       }
     }
 
-    if (!activeSession) {
+    if (!sessionCached && activeSession) {
+      setCachedSession(decoded.userId, deviceModel, cacheToken);
+    }
+
+    if (!sessionCached && !activeSession) {
       console.warn(`[authMiddleware] 401 Issued | code=NO_SESSION_ROW | userId=${decoded.userId} | route=${req.originalUrl}`);
       return res.status(401).json({
         success: false,

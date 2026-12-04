@@ -2120,7 +2120,8 @@ export const refreshToken = async (req: Request, res: Response) => {
         prisma.$transaction(async (tx) => {
           // Conditional update to prevent concurrent double-rotations
           const updateCount = await tx.refreshToken.updateMany({
-            where: { id: dbToken.id, isValid: true },
+            // userId is redundant with id but lets the auth-cache hook invalidate just this user
+            where: { id: dbToken.id, userId: dbToken.userId, isValid: true },
             data: {
               isValid: false,
               rotatedAt: new Date(),

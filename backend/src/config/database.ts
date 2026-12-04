@@ -1,5 +1,6 @@
 import { PrismaClient, Prisma } from "@prisma/client";
 import { CACHED_MODELS, invalidateForModel } from "../utils/platform-cache";
+import { invalidateAllAuthCache, invalidateUserAuthCache } from "../utils/session-cache";
 
 declare global {
   // allow global var for dev hot-reload (Next/ts-node/etc.)
@@ -105,13 +106,55 @@ const WRITE_OPERATIONS = new Set([
   "deleteMany",
 ]);
 
-// Invalidate the in-memory reference-data cache on every write to a cached model.
-// Invalidated both before and after the write so a concurrent read cannot re-cache old data.
+// Models whose writes can revoke a cached auth result (see utils/session-cache.ts).
+// Creates are skipped: a new token or user cannot make a cached *positive* result wrong.
+const AUTH_MODELS = new Set(["RefreshToken", "Admin", "Teacher", "Student", "Parent"]);
+const AUTH_INVALIDATING_OPERATIONS = new Set([
+  "update",
+  "updateMany",
+  "updateManyAndReturn",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
+
+/** User ids named directly in a write's `where` (userId for refresh_tokens, id for user tables). */
+function userIdsFromWhere(model: string, where: unknown): string[] | null {
+  const w = (where ?? {}) as Record<string, unknown>;
+  const field = model === "RefreshToken" ? w.userId : w.id;
+  if (typeof field === "string") return [field];
+  const inList = (field as { in?: unknown } | undefined)?.in;
+  if (Array.isArray(inList) && inList.every((v) => typeof v === "string")) return inList as string[];
+  return null;
+}
+
+function invalidateAuthForWrite(model: string, args: unknown, result: unknown): void {
+  const ids =
+    userIdsFromWhere(model, (args as { where?: unknown } | undefined)?.where) ??
+    (() => {
+      const row = result as Record<string, unknown> | null | undefined;
+      const id = model === "RefreshToken" ? row?.userId : row?.id;
+      return typeof id === "string" ? [id] : null;
+    })();
+  const run = () => (ids ? ids.forEach(invalidateUserAuthCache) : invalidateAllAuthCache());
+  run();
+  // Inside an interactive transaction the write is not committed yet; a lookup in that window
+  // could re-cache the old state, so invalidate once more after the transaction has finished.
+  setTimeout(run, 6_000).unref();
+}
+
+// Invalidate the in-memory caches on every write to a cached model.
+// Reference data is invalidated both before and after the write so a concurrent read cannot re-cache old data.
 const prisma = basePrisma.$extends({
   name: "platform-cache-invalidation",
   query: {
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
+        if (AUTH_MODELS.has(model) && AUTH_INVALIDATING_OPERATIONS.has(operation)) {
+          const result = await query(args);
+          invalidateAuthForWrite(model, args, result);
+          return result;
+        }
         if (!CACHED_MODELS.has(model) || !WRITE_OPERATIONS.has(operation)) {
           return query(args);
         }
