@@ -1,6 +1,10 @@
 import prisma, { withRetry } from "../../config/database";
 import { STUDENT_SAFE_OMIT } from "../../utils/safe-user-fields";
 import { runThrottled } from "../../utils/throttle";
+import { getOrLoad } from "../../utils/platform-cache";
+
+// Question -> paper metadata changes only when a teacher edits the paper; cached 5 min.
+const QUESTION_CACHE_TTL_MS = 5 * 60_000;
 import { generateStudentPerformanceInsight } from "./exam-ai.service";
 import { AssessmentStatus, ExamAttemptStatus, UserRole, GradeStatus } from "@prisma/client";
 import { createNotification } from "../notification/notification.service";
@@ -263,6 +267,17 @@ const ensureAttemptStillActive = async (attemptId: string, allowAutoSubmitGrace:
     throw new Error("Exam attempt not found");
   }
 
+  return assertAttemptActive(attempt, allowAutoSubmitGrace);
+};
+
+/**
+ * Throws if the attempt can no longer accept answers. Pure check on an already-loaded row,
+ * so callers that just fetched the attempt do not need a second query.
+ */
+const assertAttemptActive = <T extends { status: string; expiresAt: Date | null }>(
+  attempt: T,
+  allowAutoSubmitGrace: boolean = false,
+): T => {
   if (attempt.status === "SUBMITTED" || attempt.status === "SCORED") {
     throw new Error("This exam attempt is already submitted");
   }
@@ -467,47 +482,62 @@ export const saveExamAnswerService = async ({
   questionId: string;
   answer: string;
 }) => {
-  const attempt = await withRetry(
+  // One round trip: the student's attempt (ownership via examId + studentId) and the matching
+  // subject attempt. Attempt status/expiry are always read fresh, never cached.
+  // When subjectPaperId is missing, any subject attempt matches (same as the previous findFirst),
+  // and the question/paper check below rejects the request.
+  const paperFilter = typeof subjectPaperId === "string" ? subjectPaperId : null;
+  const rows = await withRetry(
     () =>
-      prisma.examAttempt.findUnique({
-        where: {
-          examId_studentId: {
-            examId,
-            studentId,
-          },
-        },
-      }),
-    "saveExamAnswer_attempt_findUnique",
+      prisma.$queryRaw<
+        Array<{
+          id: string;
+          status: string;
+          expiresAt: Date | null;
+          studentId: string;
+          subjectAttemptId: string | null;
+        }>
+      >`
+        SELECT ea."id", ea."status"::text AS "status", ea."expiresAt", ea."studentId",
+               sea."id" AS "subjectAttemptId"
+        FROM "exam_attempts" ea
+        LEFT JOIN "subject_exam_attempts" sea
+          ON sea."examAttemptId" = ea."id"
+         AND (${paperFilter}::text IS NULL OR sea."subjectPaperId" = ${paperFilter}::text)
+        WHERE ea."examId" = ${examId} AND ea."studentId" = ${studentId}
+        LIMIT 1
+      `,
+    "saveExamAnswer_attempt_lookup",
   );
+  const attempt = rows[0];
 
   if (!attempt) {
     console.error("Exam attempt not found for save:", { examId, studentId });
     throw new Error("Exam attempt not found. Start the exam first.");
   }
 
-  await ensureAttemptStillActive(attempt.id, true);
+  assertAttemptActive(attempt, true);
 
-  const [subjectAttempt, question] = await withRetry(
-    () =>
-      Promise.all([
-        prisma.subjectExamAttempt.findFirst({
-          where: {
-            examAttemptId: attempt.id,
-            subjectPaperId,
-          },
-          select: { id: true, subjectPaperId: true },
-        }),
-        prisma.subjectExamQuestion.findUnique({
-          where: { id: questionId },
-          select: { id: true, subjectPaperId: true },
-        }),
-      ]),
-    "saveExamAnswer_lookup",
-  );
-
-  if (!subjectAttempt) {
+  if (!attempt.subjectAttemptId) {
     throw new Error("Subject exam attempt not found");
   }
+  const subjectAttempt = { id: attempt.subjectAttemptId };
+
+  // Question → paper mapping, cached for 5 min (invalidated on question/paper writes).
+  const question = await getOrLoad(
+    "SubjectExamQuestion",
+    `paper:${questionId}`,
+    () =>
+      withRetry(
+        () =>
+          prisma.subjectExamQuestion.findUnique({
+            where: { id: questionId },
+            select: { id: true, subjectPaperId: true },
+          }),
+        "saveExamAnswer_question_lookup",
+      ),
+    QUESTION_CACHE_TTL_MS,
+  );
 
   if (!question) {
     throw new Error("Question not found");

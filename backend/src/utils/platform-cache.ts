@@ -15,7 +15,8 @@ export type CacheNamespace =
   | "PlatformFeature"
   | "PlatformSettings"
   | "SubscriptionPlan"
-  | "PlanFeatureAccess";
+  | "PlanFeatureAccess"
+  | "SubjectExamQuestion";
 
 const DEFAULT_TTL_MS = 60_000;
 
@@ -37,6 +38,7 @@ export async function getOrLoad<T>(
   ns: CacheNamespace,
   key: string,
   loader: () => Promise<T>,
+  ttlMs: number = DEFAULT_TTL_MS,
 ): Promise<T> {
   const fullKey = `${ns}:${key}`;
   const hit = store.get(fullKey);
@@ -49,7 +51,7 @@ export async function getOrLoad<T>(
   const load = (async () => {
     try {
       const value = await loader();
-      if (genOf(ns) === startGen) store.set(fullKey, { v: value });
+      if (genOf(ns) === startGen) store.set(fullKey, { v: value }, { ttl: ttlMs });
       return value;
     } finally {
       inflight.delete(fullKey);
@@ -86,7 +88,15 @@ export function invalidateForModel(model: string | undefined): void {
     invalidateNamespace("School");
   } else if ((PLATFORM_GROUP as string[]).includes(model)) {
     PLATFORM_GROUP.forEach(invalidateNamespace);
+  } else if (model === "SubjectExamQuestion" || model === "SubjectExamPaper") {
+    // Paper writes can delete/move questions through nested writes, so they clear it too.
+    invalidateNamespace("SubjectExamQuestion");
   }
 }
 
-export const CACHED_MODELS = new Set<string>(["School", ...PLATFORM_GROUP]);
+export const CACHED_MODELS = new Set<string>([
+  "School",
+  ...PLATFORM_GROUP,
+  "SubjectExamQuestion",
+  "SubjectExamPaper",
+]);
