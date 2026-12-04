@@ -5,3 +5,4 @@ dist/
 /src/generated/prisma
 
 /src/generated/prisma
+scripts/load-test/students.csv
