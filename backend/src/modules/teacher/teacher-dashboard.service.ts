@@ -1,4 +1,4 @@
-import { LinkEntityType, LinkStatus, LinkType } from "@prisma/client";
+import { LinkEntityType, LinkStatus, LinkType, Prisma } from "@prisma/client";
 import prisma from "../../config/database";
 
 /**
@@ -851,6 +851,8 @@ export const getTeacherStudentsService = async (options: {
     return { students, total };
 };
 
+type GradeStatsRow = { classId: string; total: number; zeroMax: number; pctSum: number | null };
+
 /**
  * Fetch classes assigned to a teacher, optionally filtered by school
  */
@@ -980,21 +982,37 @@ export const getTeacherClassesService = async (teacherId: string, schoolId?: str
                     }
                 }
             },
-            // Fetch all grades for stats
-            grades: {
-                select: {
-                    score: true,
-                    maxMarks: true,
-                }
-            },
-            // Fetch all attendances for stats
-            attendances: {
-                select: {
-                    status: true,
-                }
-            }
         }
     });
+
+    // Per-class grade and attendance stats, aggregated in the database instead of
+    // loading every grade and attendance row of every class into memory.
+    const fetchedClassIds = fetchedClasses.map(c => c.id);
+    const [gradeStatsRows, attendanceStatusRows] = fetchedClassIds.length === 0
+        ? [[], []] as [GradeStatsRow[], { classId: string; status: string; _count: { _all: number } }[]]
+        : await Promise.all([
+            prisma.$queryRaw<GradeStatsRow[]>`
+                SELECT "classId",
+                       COUNT(*)::int AS "total",
+                       COUNT(*) FILTER (WHERE "maxMarks" = 0)::int AS "zeroMax",
+                       SUM(CASE WHEN "maxMarks" = 0 THEN 0 ELSE "score" / "maxMarks" * 100 END)::float8 AS "pctSum"
+                FROM "grades"
+                WHERE "classId" IN (${Prisma.join(fetchedClassIds)})
+                GROUP BY "classId"`,
+            prisma.attendance.groupBy({
+                by: ['classId', 'status'],
+                where: { classId: { in: fetchedClassIds } },
+                _count: { _all: true },
+            }),
+        ]);
+    const gradeStatsByClass = new Map(gradeStatsRows.map(r => [r.classId, r]));
+    const attendanceByClass = new Map<string, { total: number; present: number }>();
+    for (const row of attendanceStatusRows) {
+        const entry = attendanceByClass.get(row.classId) || { total: 0, present: 0 };
+        entry.total += row._count._all;
+        if (row.status === 'present') entry.present += row._count._all;
+        attendanceByClass.set(row.classId, entry);
+    }
 
     console.log(`LOG: [getTeacherClassesService] Found ${fetchedClasses.length} classes`);
     const activeAssignments = await prisma.assignment.groupBy({
@@ -1023,16 +1041,19 @@ export const getTeacherClassesService = async (teacherId: string, schoolId?: str
     // 3. Map to final format with aggregated stats
     return fetchedClasses.map(c => {
         // Calculate attendance rate
-        const totalAttendance = c.attendances.length;
-        const presentCount = c.attendances.filter(a => a.status === 'present').length;
+        const attendanceStats = attendanceByClass.get(c.id);
+        const totalAttendance = attendanceStats?.total ?? 0;
+        const presentCount = attendanceStats?.present ?? 0;
         const attendanceRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 100;
 
-        // Calculate average grade
-        const grades = c.grades;
+        // Calculate average grade (mean of per-grade percentages)
+        const gradeStats = gradeStatsByClass.get(c.id);
         let averageGrade = 0;
-        if (grades.length > 0) {
-            const totalPercentage = grades.reduce((acc, g) => acc + (g.score / g.maxMarks) * 100, 0);
-            averageGrade = Math.round(totalPercentage / grades.length);
+        if (gradeStats && gradeStats.total > 0) {
+            // A grade with maxMarks 0 made the old in-memory average Infinity/NaN (sent as null); keep that.
+            averageGrade = gradeStats.zeroMax > 0
+                ? NaN
+                : Math.round(Number(gradeStats.pctSum) / gradeStats.total);
         }
 
         const taughtInClass = c.subjects
