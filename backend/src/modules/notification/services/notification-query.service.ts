@@ -15,19 +15,24 @@ export interface GetNotificationsQueryParams {
   priority?: string;
 }
 
-const buildRecipientConditions = (
+/**
+ * Recipient filter: the user's own notifications, plus (for school admins) the school's.
+ * Emits a plain `recipientId = X` when the school branch would be redundant, so Postgres
+ * can use the (recipientId, status, createdAt) index without an OR.
+ */
+const buildRecipientWhere = (
   user: NotificationQueryUser,
-): Prisma.NotificationWhereInput[] => {
-  const conditions: Prisma.NotificationWhereInput[] = [
-    { recipientId: user.id },
-  ];
-  if (user.schoolId && user.userType === "ADMIN") {
-    conditions.push({
-      recipientType: "SCHOOL",
-      recipientId: user.schoolId,
-    });
+): Prisma.NotificationWhereInput => {
+  if (user.schoolId && user.userType === "ADMIN" && user.schoolId !== user.id) {
+    return {
+      OR: [
+        { recipientId: user.id },
+        { recipientType: "SCHOOL", recipientId: user.schoolId },
+      ],
+    };
   }
-  return conditions;
+  // `recipientId = id OR (recipientType = SCHOOL AND recipientId = id)` reduces to `recipientId = id`
+  return { recipientId: user.id };
 };
 
 const getTeacherAssignedClassIds = async (
@@ -79,9 +84,9 @@ export const getMyNotificationsService = async (
     ? params.priority.toUpperCase()
     : undefined;
 
-  const recipientConditions = buildRecipientConditions(user);
+  const recipientWhere = buildRecipientWhere(user);
   const whereClause: Prisma.NotificationWhereInput = {
-    OR: recipientConditions,
+    ...recipientWhere,
     ...(statusFilter ? { status: statusFilter } : {}),
   };
 
@@ -164,13 +169,13 @@ export const markNotificationAsReadService = async (
   user: NotificationQueryUser,
   id: string,
 ) => {
-  const recipientConditions = buildRecipientConditions(user);
+  const recipientWhere = buildRecipientWhere(user);
   return withRetry(
     () =>
       prisma.notification.updateMany({
         where: {
           id,
-          OR: recipientConditions,
+          ...recipientWhere,
         },
         data: {
           status: "READ",
@@ -184,12 +189,12 @@ export const markNotificationAsReadService = async (
 export const markAllNotificationsAsReadService = async (
   user: NotificationQueryUser,
 ) => {
-  const recipientConditions = buildRecipientConditions(user);
+  const recipientWhere = buildRecipientWhere(user);
   return withRetry(
     () =>
       prisma.notification.updateMany({
         where: {
-          OR: recipientConditions,
+          ...recipientWhere,
           status: "UNREAD",
         },
         data: {
@@ -204,7 +209,7 @@ export const markAllNotificationsAsReadService = async (
 export const getUnreadCountService = async (
   user: NotificationQueryUser,
 ): Promise<number> => {
-  const recipientConditions = buildRecipientConditions(user);
+  const recipientWhere = buildRecipientWhere(user);
 
   if (user.userType === "TEACHER") {
     const assignedClassIds = await getTeacherAssignedClassIds(user.id);
@@ -212,10 +217,12 @@ export const getUnreadCountService = async (
       () =>
         prisma.notification.findMany({
           where: {
-            OR: recipientConditions,
+            ...recipientWhere,
             status: "UNREAD",
           },
-          include: {
+          // Only the fields the class filter below reads
+          select: {
+            meta: true,
             linkRequest: { select: { classId: true } },
           },
         }),
@@ -237,7 +244,7 @@ export const getUnreadCountService = async (
     () =>
       prisma.notification.count({
         where: {
-          OR: recipientConditions,
+          ...recipientWhere,
           status: "UNREAD",
         },
       }),
