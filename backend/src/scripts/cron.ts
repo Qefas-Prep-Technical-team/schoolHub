@@ -135,7 +135,14 @@ export const startCronJobs = () => {
   // Runs every 2 minutes to find any attempts where the student logged out or closed
   // the tab while the timer was running, and whose expiresAt has elapsed.
   // Automatically submits and scores the attempt so it transitions to SCORED/SUBMITTED.
+  // Guarded so a slow run (many attempts to score) never overlaps the next tick.
+  let examSweepRunning = false;
   cron.schedule('*/2 * * * *', async () => {
+    if (examSweepRunning) {
+      console.log('[CRON] Previous expired-attempt sweep still running — skipping this tick.');
+      return;
+    }
+    examSweepRunning = true;
     try {
       const now = new Date();
       const expiredAttempts = await prisma.examAttempt.findMany({
@@ -168,6 +175,8 @@ export const startCronJobs = () => {
       }
     } catch (err) {
       console.error('[CRON] Error during expired exam attempt auto-submit sweep:', err);
+    } finally {
+      examSweepRunning = false;
     }
   });
 

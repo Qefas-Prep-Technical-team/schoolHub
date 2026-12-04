@@ -1,4 +1,5 @@
 import prisma, { withRetry } from "../../config/database";
+import { runThrottled } from "../../utils/throttle";
 import { generateStudentPerformanceInsight } from "./exam-ai.service";
 import { AssessmentStatus, ExamAttemptStatus, UserRole, GradeStatus } from "@prisma/client";
 import { createNotification } from "../notification/notification.service";
@@ -1387,8 +1388,10 @@ export const getExamAttemptsService = async ({
   schoolId?: string;
 }) => {
   // Proactively sweep any expired attempts that are still marked IN_PROGRESS for this exam
-  // so admins and teachers always see auto-submitted / scored attempts without waiting for a student heartbeat
+  // so admins and teachers always see auto-submitted / scored attempts without waiting for a student heartbeat.
+  // Throttled to once per minute per exam (the cron sweeper also covers every exam).
   try {
+    await runThrottled(`exam-attempt-sweep:${examId}`, 60_000, async () => {
     const expiredInProgress = await prisma.examAttempt.findMany({
       where: {
         examId,
@@ -1413,6 +1416,7 @@ export const getExamAttemptsService = async ({
         console.warn(`[getExamAttemptsService] Failed to auto-submit expired attempt for student ${exp.studentId}:`, err);
       }
     }
+    });
   } catch (sweepError) {
     console.error("[getExamAttemptsService] Error sweeping expired attempts:", sweepError);
   }

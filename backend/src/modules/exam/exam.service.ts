@@ -1,4 +1,5 @@
 import prisma from "../../config/database";
+import { runThrottled } from "../../utils/throttle";
 import { enforceExamLimit } from "../subscription/quota.helpers";
 import { createNotification } from "../notification/notification.service";
 import {
@@ -1031,8 +1032,10 @@ export const unlinkSubjectPaperService = async (subjectPaperId: string, examId?:
 import { UserRole } from "@prisma/client";
 
 export const getSubjectPaperByIdService = async (id: string, user?: any) => {
-  // Proactively auto-submit any expired attempts for this paper that are lingering IN_PROGRESS
+  // Proactively auto-submit any expired attempts for this paper that are lingering IN_PROGRESS.
+  // Throttled to once per minute per paper (the cron sweeper also covers every exam).
   try {
+    await runThrottled(`paper-attempt-sweep:${id}`, 60_000, async () => {
     const expiredSubAttempts = await prisma.subjectExamAttempt.findMany({
       where: {
         subjectPaperId: id,
@@ -1066,6 +1069,7 @@ export const getSubjectPaperByIdService = async (id: string, user?: any) => {
         }
       }
     }
+    });
   } catch (sweepErr) {
     console.error("[getSubjectPaperByIdService] Error sweeping expired subject attempts:", sweepErr);
   }
