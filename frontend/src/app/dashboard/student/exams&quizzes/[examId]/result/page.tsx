@@ -273,23 +273,26 @@ export default function ExamResultPage() {
 
                                 {/* Action Buttons & Rank Banner */}
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3.5 pt-1">
-                                    <Button
-                                        onClick={() => {
-                                            setIsReviewing(true);
-                                            router.push(`/dashboard/student/exams&quizzes/${examId}/review`);
-                                        }}
-                                        disabled={isReviewing}
-                                        className="h-11 sm:h-12 px-6 text-xs font-bold rounded-xl gap-2 shadow-md shadow-primary/20 active:scale-95 transition-all uppercase tracking-wider no-print cursor-pointer"
-                                    >
-                                        {isReviewing ? (
-                                            <Loader2 className="h-4 w-4 animate-spin" />
-                                        ) : (
-                                            <>
-                                                <Eye size={16} />
-                                                <span>Review Questions</span>
-                                            </>
-                                        )}
-                                    </Button>
+                                    {/* Question review is only available once results are released */}
+                                    {isReleased && (
+                                        <Button
+                                            onClick={() => {
+                                                setIsReviewing(true);
+                                                router.push(`/dashboard/student/exams&quizzes/${examId}/review`);
+                                            }}
+                                            disabled={isReviewing}
+                                            className="h-11 sm:h-12 px-6 text-xs font-bold rounded-xl gap-2 shadow-md shadow-primary/20 active:scale-95 transition-all uppercase tracking-wider no-print cursor-pointer"
+                                        >
+                                            {isReviewing ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <>
+                                                    <Eye size={16} />
+                                                    <span>Review Questions</span>
+                                                </>
+                                            )}
+                                        </Button>
+                                    )}
 
                                     <div className="h-11 sm:h-12 flex items-center justify-center gap-2.5 px-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
                                         <Trophy size={16} className="text-amber-500 shrink-0" />
