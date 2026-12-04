@@ -1,3 +1,12 @@
+### Friday, December 4, 2026
+- [x] **Connected Exams & CAs Management in Subject Paper Settings (`/dashboard/admin/exams/[examId]/papers/[paperId]`)**:
+  - **Backend (`backend/src/modules/exam/exam.service.ts`)**: Updated `publishSubjectPaperService` and `unpublishSubjectPaperService` so that when a `SubjectExamPaper` is linked to multiple assessments (`paper.exams.length > 1`), publishing or unpublishing the subject paper acts on the subject paper alone (without blocking on other published `EXAM` records or auto-publishing/unpublishing other linked CAs/Quizzes).
+  - **Frontend (`ConnectedExamsSection.tsx`, `EditPaperModal.tsx`, `admin/exams/[examId]/papers/[paperId]/page.tsx`)**: Added a **Connected Exams** tab in `EditPaperModal` listing all linked Exams, CAs, and Quizzes with inline **Rename** (for single-paper assessments), individual **Publish / Unpublish** controls per connected assessment, and **Detach** (`unlinkSubjectPaper`) with inline confirmation so detaching a paper from a CA/Exam cleanly removes the link without deleting the paper (and redirects to a remaining linked exam or standalone paper route if the current `examId` was detached). Updated the page-level Publish/Unpublish button to publish/unpublish the subject paper alone whenever `paper.exams.length > 1`.
+  - Updated `ASSESSMENT_DATA_MODEL.md`. Verified with backend (`tsc -p backend/tsconfig.json --noEmit`, exit `0`) and frontend (`tsc -p frontend/tsconfig.json --noEmit`, exit `0`).
+- [x] **Backend & Frontend Build Check**:
+  - **Backend**: `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` (skipping `prisma generate` per user instruction) — exited `0`, 0 errors.
+  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) — webpack compilation (`2.8min`) and TypeScript (`36.4s`) passed with **0 code/type errors**; static prerendering hit a Windows `EPERM: operation not permitted, mkdir` in `frontend/.next/server/app/...` across sandbox retries.
+
 ### Thursday, December 3, 2026
 - [x] **Blackboard & Documentation Preservation Rule (`GEMINI.md`, `.agents/AGENTS.md`)**:
   - Added an explicit rule to `GEMINI.md` and `.agents/AGENTS.md` prohibiting clearing, truncating, or overwriting `STATE.md`, `AUTH_STATE.md`, or any other documentation file; all historical entries must always be preserved via targeted edits.

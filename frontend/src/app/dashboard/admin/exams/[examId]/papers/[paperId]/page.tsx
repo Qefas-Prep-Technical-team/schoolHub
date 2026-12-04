@@ -149,11 +149,16 @@ export default function PaperDetailPage() {
   };
 
 
-  // For single-paper types, publishing/unpublishing the paper also does the exam
+  const linkedExamsCount = Array.isArray(paper?.exams) ? paper.exams.length : 0;
+  const hasMultipleLinkedExams = linkedExamsCount > 1;
+
+  // For single-paper types attached to a single assessment, publishing/unpublishing the paper also does the exam.
+  // When attached to more than one assessment, the page Publish/Unpublish button acts on the subject paper alone.
   const publishExamMutation = useMutation({
     mutationFn: () => examService.publishExam(examId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['exam', examId] });
+      queryClient.invalidateQueries({ queryKey: ['paper', paperId] });
     },
   });
 
@@ -161,6 +166,7 @@ export default function PaperDetailPage() {
     mutationFn: () => examService.unpublishExam(examId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['exam', examId] });
+      queryClient.invalidateQueries({ queryKey: ['paper', paperId] });
     },
   });
 
@@ -168,7 +174,9 @@ export default function PaperDetailPage() {
     mutationFn: () => examService.publishPaper(examId, paperId),
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["paper", paperId] });
-      if (isSinglePaperType && exam?.status !== 'PUBLISHED') {
+      if (hasMultipleLinkedExams) {
+        toast.success("Subject paper published! Manage individual connected exams in Settings.");
+      } else if (isSinglePaperType && exam?.status !== 'PUBLISHED') {
         // Auto-publish the exam too — one step for single-paper types
         try {
           await publishExamMutation.mutateAsync();
@@ -189,7 +197,9 @@ export default function PaperDetailPage() {
     mutationFn: () => examService.unpublishPaper(examId, paperId),
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["paper", paperId] });
-      if (isSinglePaperType && exam?.status === 'PUBLISHED') {
+      if (hasMultipleLinkedExams) {
+        toast.success("Subject paper unpublished!");
+      } else if (isSinglePaperType && exam?.status === 'PUBLISHED') {
         // Auto-unpublish the exam too
         try {
           await unpublishExamMutation.mutateAsync();
@@ -690,12 +700,12 @@ export default function PaperDetailPage() {
                   size="sm"
                   className="h-8 rounded-xl text-amber-600 border-amber-200 hover:bg-amber-50 dark:hover:bg-amber-900/20 text-xs px-3 font-bold gap-1.5"
                   onClick={() => openConfirmDialog({
-                    title: isSinglePaperType ? 'Unpublish & Hide from Students' : 'Unpublish Paper',
-                    description: isSinglePaperType
+                    title: (isSinglePaperType && !hasMultipleLinkedExams) ? 'Unpublish & Hide from Students' : 'Unpublish Paper',
+                    description: (isSinglePaperType && !hasMultipleLinkedExams)
                       ? `This will unpublish both the paper and the exam. Students will immediately lose access to "${exam?.title}".`
                       : `Move "${paper.title}" back to draft?`,
                     variant: "warning",
-                    confirmText: isSinglePaperType ? 'Unpublish Both' : 'Unpublish',
+                    confirmText: (isSinglePaperType && !hasMultipleLinkedExams) ? 'Unpublish Both' : 'Unpublish',
                     onConfirm: () => unpublishPaperMutation.mutate()
                   })}
                   disabled={unpublishPaperMutation.isPending || unpublishExamMutation.isPending}
@@ -1239,6 +1249,16 @@ export default function PaperDetailPage() {
         departments={departmentsData}
         sessions={sessionsData}
         isLoadingData={isLoadingSubjects || isLoadingTeachers}
+        onDetachedExam={(detachedExamId, remainingExamIds) => {
+          if (detachedExamId === examId) {
+            setIsEditModalOpen(false);
+            if (remainingExamIds.length > 0) {
+              router.replace(`/dashboard/admin/exams/${remainingExamIds[0]}/papers/${paperId}`);
+            } else {
+              router.replace(`/dashboard/admin/exams/papers/${paperId}`);
+            }
+          }
+        }}
       />
 
       <GradeDetailsModal

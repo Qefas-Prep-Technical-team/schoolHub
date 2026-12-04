@@ -1036,39 +1036,39 @@ export const getSubjectPaperByIdService = async (id: string, user?: any) => {
   // Throttled to once per minute per paper (the cron sweeper also covers every exam).
   try {
     await runThrottled(`paper-attempt-sweep:${id}`, 60_000, async () => {
-    const expiredSubAttempts = await prisma.subjectExamAttempt.findMany({
-      where: {
-        subjectPaperId: id,
-        examAttempt: {
-          status: "IN_PROGRESS",
-          expiresAt: {
-            lte: new Date(),
+      const expiredSubAttempts = await prisma.subjectExamAttempt.findMany({
+        where: {
+          subjectPaperId: id,
+          examAttempt: {
+            status: "IN_PROGRESS",
+            expiresAt: {
+              lte: new Date(),
+            },
           },
         },
-      },
-      include: {
-        examAttempt: {
-          select: {
-            examId: true,
-            studentId: true,
+        include: {
+          examAttempt: {
+            select: {
+              examId: true,
+              studentId: true,
+            },
           },
         },
-      },
-    });
+      });
 
-    for (const item of expiredSubAttempts) {
-      if (item.examAttempt?.examId && item.examAttempt?.studentId) {
-        try {
-          const { autoSubmitExpiredAttemptService } = await import("./exam-attempt.service.js");
-          await autoSubmitExpiredAttemptService({
-            examId: item.examAttempt.examId,
-            studentId: item.examAttempt.studentId,
-          });
-        } catch (err) {
-          console.warn(`[getSubjectPaperByIdService] Auto-submit sweep error for student ${item.examAttempt.studentId}:`, err);
+      for (const item of expiredSubAttempts) {
+        if (item.examAttempt?.examId && item.examAttempt?.studentId) {
+          try {
+            const { autoSubmitExpiredAttemptService } = await import("./exam-attempt.service.js");
+            await autoSubmitExpiredAttemptService({
+              examId: item.examAttempt.examId,
+              studentId: item.examAttempt.studentId,
+            });
+          } catch (err) {
+            console.warn(`[getSubjectPaperByIdService] Auto-submit sweep error for student ${item.examAttempt.studentId}:`, err);
+          }
         }
       }
-    }
     });
   } catch (sweepErr) {
     console.error("[getSubjectPaperByIdService] Error sweeping expired subject attempts:", sweepErr);
@@ -1643,13 +1643,19 @@ export const publishSubjectPaperService = async (subjectPaperId: string) => {
 
   if (!paper) throw new Error("Subject paper not found");
 
-  // Prevent publishing if any linked main exam is already published AND is an EXAM category
-  const isLinkedToPublishedExamCategory = paper.exams?.some(link =>
-    (link.exam.status === AssessmentStatus.PUBLISHED) &&
-    link.exam.category === 'EXAM'
-  );
-  if (isLinkedToPublishedExamCategory) {
-    throw new Error("Cannot modify subject paper while the main exam is active");
+  const linkedExams = paper.exams || [];
+  const hasMultipleLinkedExams = linkedExams.length > 1;
+
+  // When attached to a single EXAM-category assessment, prevent modifying while that main exam is active.
+  // When attached to multiple exams/assessments, allow publishing the subject paper alone.
+  if (!hasMultipleLinkedExams) {
+    const isLinkedToPublishedExamCategory = linkedExams.some(link =>
+      (link.exam.status === AssessmentStatus.PUBLISHED) &&
+      link.exam.category === 'EXAM'
+    );
+    if (isLinkedToPublishedExamCategory) {
+      throw new Error("Cannot modify subject paper while the main exam is active");
+    }
   }
 
   if (!paper.questions.length) {
@@ -1680,14 +1686,18 @@ export const publishSubjectPaperService = async (subjectPaperId: string) => {
     include: { questions: true, teacher: true },
   });
 
-  // Auto-publish associated non-EXAM main exams (CA, QUIZ, ASSIGNMENT)
-  const nonExamCategoryExams = paper.exams?.filter(link => link.exam.category !== 'EXAM') || [];
-  for (const link of nonExamCategoryExams) {
-    if (link.exam.status !== AssessmentStatus.PUBLISHED) {
-      await prisma.exam.update({
-        where: { id: link.examId },
-        data: { status: AssessmentStatus.PUBLISHED }
-      });
+  // Auto-publish associated non-EXAM main exam ONLY when attached to a single assessment.
+  // If attached to more than one exam/CA, the subject paper is published alone and each connected
+  // assessment is controlled individually from Settings.
+  if (!hasMultipleLinkedExams) {
+    const nonExamCategoryExams = linkedExams.filter(link => link.exam.category !== 'EXAM');
+    for (const link of nonExamCategoryExams) {
+      if (link.exam.status !== AssessmentStatus.PUBLISHED) {
+        await prisma.exam.update({
+          where: { id: link.examId },
+          data: { status: AssessmentStatus.PUBLISHED }
+        });
+      }
     }
   }
 
@@ -2177,13 +2187,19 @@ export const unpublishSubjectPaperService = async (subjectPaperId: string) => {
 
   if (!paper) throw new Error("Subject paper not found");
 
-  // Prevent unpublishing if any linked main exam is already published AND is an EXAM category
-  const isLinkedToPublishedExamCategory = paper.exams?.some(link =>
-    (link.exam.status === AssessmentStatus.PUBLISHED) &&
-    link.exam.category === 'EXAM'
-  );
-  if (isLinkedToPublishedExamCategory) {
-    throw new Error("Cannot modify subject paper while the main exam is active");
+  const linkedExams = paper.exams || [];
+  const hasMultipleLinkedExams = linkedExams.length > 1;
+
+  // When attached to a single EXAM-category assessment, prevent modifying while that main exam is active.
+  // When attached to multiple exams/assessments, allow unpublishing the subject paper alone.
+  if (!hasMultipleLinkedExams) {
+    const isLinkedToPublishedExamCategory = linkedExams.some(link =>
+      (link.exam.status === AssessmentStatus.PUBLISHED) &&
+      link.exam.category === 'EXAM'
+    );
+    if (isLinkedToPublishedExamCategory) {
+      throw new Error("Cannot modify subject paper while the main exam is active");
+    }
   }
 
   // Can unpublish if it's APPROVED or PUBLISHED
@@ -2200,14 +2216,16 @@ export const unpublishSubjectPaperService = async (subjectPaperId: string) => {
     },
   });
 
-  // Auto-unpublish associated non-EXAM main exams (CA, QUIZ, ASSIGNMENT)
-  const nonExamCategoryExams = paper.exams?.filter(link => link.exam.category !== 'EXAM') || [];
-  for (const link of nonExamCategoryExams) {
-    if (link.exam.status === AssessmentStatus.PUBLISHED) {
-      await prisma.exam.update({
-        where: { id: link.examId },
-        data: { status: AssessmentStatus.DRAFT }
-      });
+  // Auto-unpublish associated non-EXAM main exam ONLY when attached to a single assessment.
+  if (!hasMultipleLinkedExams) {
+    const nonExamCategoryExams = linkedExams.filter(link => link.exam.category !== 'EXAM');
+    for (const link of nonExamCategoryExams) {
+      if (link.exam.status === AssessmentStatus.PUBLISHED) {
+        await prisma.exam.update({
+          where: { id: link.examId },
+          data: { status: AssessmentStatus.DRAFT }
+        });
+      }
     }
   }
 
