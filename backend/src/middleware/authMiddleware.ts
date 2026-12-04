@@ -36,6 +36,15 @@ export function invalidateSessionCache(userId?: string, userType?: string) {
   sessionCache.clear();
 }
 
+// Only the columns the middleware reads: never load password hashes, 2FA secrets or tokens here.
+const AUTH_ADMIN_SELECT = {
+  isActive: true,
+  tenantId: true,
+  name: true,
+  email: true,
+  role: true,
+} as const;
+
 export const authenticateToken = async (
   req: Request,
   res: Response,
@@ -98,7 +107,18 @@ export const authenticateToken = async (
           () =>
             prisma.admin.findUnique({
               where: { id: decoded.userId },
-              include: { schoolAdmins: { where: { active: true }, take: 1 } },
+              select: {
+                isActive: true,
+                tenantId: true,
+                name: true,
+                email: true,
+                role: true,
+                schoolAdmins: {
+                  where: { active: true },
+                  take: 1,
+                  select: { schoolId: true, role: true },
+                },
+              },
             }),
           "authMiddleware_admin_findUnique"
         );
@@ -113,7 +133,11 @@ export const authenticateToken = async (
         }
       } else if (decoded.userType === "SUPER_ADMIN") {
         const admin = await withRetry(
-          () => prisma.admin.findUnique({ where: { id: decoded.userId } }),
+          () =>
+            prisma.admin.findUnique({
+              where: { id: decoded.userId },
+              select: AUTH_ADMIN_SELECT,
+            }),
           "authMiddleware_superAdmin_findUnique"
         );
         if (admin && admin.isActive !== false) {
@@ -125,7 +149,23 @@ export const authenticateToken = async (
         }
       } else if (decoded.userType === "TEACHER") {
         const teacher = await withRetry(
-          () => prisma.teacher.findUnique({ where: { id: decoded.userId } }),
+          () =>
+            prisma.teacher.findUnique({
+              where: { id: decoded.userId },
+              select: {
+                id: true,
+                isActive: true,
+                isClaimed: true,
+                activeSchoolId: true,
+                primarySchoolId: true,
+                currentSchoolId: true,
+                schoolId: true,
+                tenantId: true,
+                name: true,
+                email: true,
+                role: true,
+              },
+            }),
           "authMiddleware_teacher_findUnique"
         );
         if (teacher && teacher.isActive !== false) {
@@ -231,7 +271,11 @@ export const authenticateToken = async (
         }
       } else if (decoded.userType === "STUDENT") {
         const student = await withRetry(
-          () => prisma.student.findUnique({ where: { id: decoded.userId } }),
+          () =>
+            prisma.student.findUnique({
+              where: { id: decoded.userId },
+              select: { isActive: true, schoolId: true, tenantId: true, name: true, email: true },
+            }),
           "authMiddleware_student_findUnique"
         );
         if (student && student.isActive !== false) {
@@ -244,7 +288,11 @@ export const authenticateToken = async (
         }
       } else if (decoded.userType === "PARENT") {
         const parent = await withRetry(
-          () => prisma.parent.findUnique({ where: { id: decoded.userId } }),
+          () =>
+            prisma.parent.findUnique({
+              where: { id: decoded.userId },
+              select: { isActive: true, tenantId: true, fullName: true, email: true },
+            }),
           "authMiddleware_parent_findUnique"
         );
         if (parent && parent.isActive !== false) {
@@ -258,10 +306,19 @@ export const authenticateToken = async (
         const [admin, teacher, student, parent] = await withRetry(
           () =>
             Promise.all([
-              prisma.admin.findUnique({ where: { id: decoded.userId } }),
-              prisma.teacher.findUnique({ where: { id: decoded.userId } }),
-              prisma.student.findUnique({ where: { id: decoded.userId } }),
-              prisma.parent.findUnique({ where: { id: decoded.userId } }),
+              prisma.admin.findUnique({ where: { id: decoded.userId }, select: AUTH_ADMIN_SELECT }),
+              prisma.teacher.findUnique({
+                where: { id: decoded.userId },
+                select: { isActive: true, name: true, email: true, role: true },
+              }),
+              prisma.student.findUnique({
+                where: { id: decoded.userId },
+                select: { isActive: true, name: true, email: true, role: true },
+              }),
+              prisma.parent.findUnique({
+                where: { id: decoded.userId },
+                select: { isActive: true, fullName: true, email: true, role: true },
+              }),
             ]),
           "authMiddleware_multiRole_findUnique"
         );
@@ -340,6 +397,7 @@ export const authenticateToken = async (
               deviceModel: deviceModel as string,
             },
             orderBy: { createdAt: "desc" },
+            select: { id: true, deviceModel: true },
           }),
         "authMiddleware_session_findFirst_device"
       );
@@ -355,6 +413,7 @@ export const authenticateToken = async (
               isValid: true,
             },
             orderBy: { createdAt: "desc" },
+            select: { id: true, deviceModel: true },
           }),
         "authMiddleware_session_findFirst_fallback"
       );
