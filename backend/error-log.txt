@@ -70118,3 +70118,27 @@ Error: You are not allowed to view classes in this school
     at getClassesService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\class\class.service.ts:377:13)
     at processTicksAndRejections (node:internal/process/task_queues:103:5)
     at getClasses (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\class\controllers\class-dashboard.controller.ts:18:18)
+Error: Exam attempt not found
+    at getExamAttemptService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.service.ts:370:11)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getExamAttempt (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.controller.ts:78:18)
+Error: Exam attempt not found
+    at getExamAttemptService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.service.ts:370:11)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getExamAttempt (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.controller.ts:78:18)
+Error: Exam attempt not found
+    at getExamAttemptService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.service.ts:370:11)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getExamAttempt (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.controller.ts:78:18)
+Error: Exam attempt not found
+    at getExamAttemptService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.service.ts:370:11)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getExamAttempt (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.controller.ts:78:18)
+Error: Exam attempt not found
+    at getExamAttemptService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.service.ts:370:11)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getExamAttempt (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.controller.ts:78:18)
+Error: Exam attempt not found
+    at getExamAttemptService (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.service.ts:370:11)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at getExamAttempt (C:\Users\HP\Documents\GitHub\Qefas Project\schoolHub\backend\src\modules\exam\exam-attempt.controller.ts:78:18)

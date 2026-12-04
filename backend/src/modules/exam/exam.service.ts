@@ -183,31 +183,40 @@ export const getExamsService = async (filters: {
       deptSubjectIds = deptSubjects.map((ds) => ds.subjectId);
     }
 
-    const deptFilter = student.departmentId
-      ? {
-        OR: [
-          { departments: { none: {} } },
-          { departments: { some: { departmentId: student.departmentId } } }
-        ]
-      }
-      : { departments: { none: {} } };
+    // Combine department targeting and department curriculum subject filters using AND
+    // so both OR clauses are enforced instead of overwriting each other.
+    const studentDeptAndFilters: any[] = [
+      student.departmentId
+        ? {
+          OR: [
+            { departments: { none: {} } },
+            { departments: { some: { departmentId: student.departmentId } } },
+          ],
+        }
+        : { departments: { none: {} } },
+    ];
 
     // Subject filter for department:
     // If student has a department and subjects are assigned to that department,
     // only show exams for those subjects, or multi-paper exams containing at least one paper in those subjects,
     // or exams with no subject specified (general / multi-subject exams)
-    const subjectDeptFilter = student.departmentId && deptSubjectIds.length > 0
-      ? {
-        OR: [
-          { subjectId: { in: deptSubjectIds } },
-          { subjectExamPapers: { some: { subjectPaper: { subjectId: { in: deptSubjectIds } } } } },
-          {
-            subjectId: null,
-            subjectExamPapers: { none: {} }
-          }
-        ]
-      }
-      : {};
+    const subjectDeptFilter =
+      student.departmentId && deptSubjectIds.length > 0
+        ? {
+          OR: [
+            { subjectId: { in: deptSubjectIds } },
+            { subjectExamPapers: { some: { subjectPaper: { subjectId: { in: deptSubjectIds } } } } },
+            {
+              subjectId: null,
+              subjectExamPapers: { none: {} },
+            },
+          ],
+        }
+        : null;
+
+    if (subjectDeptFilter) {
+      studentDeptAndFilters.push(subjectDeptFilter);
+    }
 
     const orConditions: any[] = [];
 
@@ -217,8 +226,7 @@ export const getExamsService = async (filters: {
     if (targetClassIds.length > 0) {
       orConditions.push({
         classId: { in: targetClassIds },
-        ...deptFilter,
-        ...subjectDeptFilter,
+        AND: studentDeptAndFilters,
       });
     }
 
@@ -230,8 +238,7 @@ export const getExamsService = async (filters: {
         schoolId: resolvedSchoolId,
         scope: "SCHOOL",
         classId: null,
-        ...deptFilter,
-        ...subjectDeptFilter,
+        AND: studentDeptAndFilters,
       });
 
       // DEPARTMENT-scope with NO class connected
@@ -241,7 +248,7 @@ export const getExamsService = async (filters: {
           scope: "DEPARTMENT",
           classId: null,
           departments: { some: { departmentId: student.departmentId } },
-          ...subjectDeptFilter,
+          ...(subjectDeptFilter ? { AND: [subjectDeptFilter] } : {}),
         });
       }
     }

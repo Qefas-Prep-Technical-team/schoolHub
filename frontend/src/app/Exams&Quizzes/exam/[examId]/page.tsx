@@ -1085,23 +1085,8 @@ export default function UnifiedExamPage() {
               </div>
 
               <div className="lg:col-span-1">
-                <QuestionNavigation
-                  totalQuestions={totalQuestionsInActiveSubject}
-                  currentQuestion={activeQuestionIndex + 1}
-                  remainingSeconds={remainingSeconds || 0}
-                  answeredQuestionIds={activeSubject?.questions?.map((q: { id: string }, idx: number) =>
-                    localAnswers[q.id] ? idx.toString() : ""
-                  ).filter(Boolean) || []}
-                  onQuestionSelect={setActiveQuestionIndex}
-                  onNextQuestion={handleNextQuestion}
-                  onSubmit={handleRequestSubmit}
-                  onTimerExpire={handleTimerExpire}
-                  hasReadingContent={hasReadingContent}
-                  onOpenReadingModal={() => setShowReadingModal(true)}
-                />
-
                 {currentSubjectPapers && currentSubjectPapers.length > 1 && (
-                  <div className="mt-6 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 backdrop-blur-sm shadow-sm">
+                  <div className="mb-6 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 backdrop-blur-sm shadow-sm">
                     <h3 className="text-xs font-bold mb-3 uppercase tracking-wider text-slate-500 dark:text-slate-400">Switch Subject</h3>
                     <div className="space-y-2">
                       {currentSubjectPapers.map((paper: SubjectPaper, pIdx: number) => (
@@ -1122,6 +1107,21 @@ export default function UnifiedExamPage() {
                     </div>
                   </div>
                 )}
+
+                <QuestionNavigation
+                  totalQuestions={totalQuestionsInActiveSubject}
+                  currentQuestion={activeQuestionIndex + 1}
+                  remainingSeconds={remainingSeconds || 0}
+                  answeredQuestionIds={activeSubject?.questions?.map((q: { id: string }, idx: number) =>
+                    localAnswers[q.id] ? idx.toString() : ""
+                  ).filter(Boolean) || []}
+                  onQuestionSelect={setActiveQuestionIndex}
+                  onNextQuestion={handleNextQuestion}
+                  onSubmit={handleRequestSubmit}
+                  onTimerExpire={handleTimerExpire}
+                  hasReadingContent={hasReadingContent}
+                  onOpenReadingModal={() => setShowReadingModal(true)}
+                />
               </div>
             </div>
           </div>

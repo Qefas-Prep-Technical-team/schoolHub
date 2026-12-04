@@ -1,4 +1,12 @@
 ### Friday, December 4, 2026
+- [x] **Full Backend & Frontend Production Build Verification (Post Department Filter & Exam Taker UI Fixes)**:
+  - **Backend**: `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` — exited `0`, 0 errors.
+  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) — exited `0` (`Compiled successfully in 2.4min`, `Finished TypeScript in 24.8s`, `Generating static pages using 3 workers (211/211) in 62s`, 0 errors).
+- [x] **Exam Taker "Switch Subject" Card Placement (`/Exams&Quizzes/exam/[examId]`)**:
+  - Moved the **Switch Subject** card above `QuestionNavigation` (above the timer section) in `frontend/src/app/Exams&Quizzes/exam/[examId]/page.tsx` with `mb-6` spacing.
+- [x] **Student Exam Department Filtering Fix (`backend/src/modules/exam/exam.service.ts`)**:
+  - Fixed a bug in `getExamsService` where spreading `...deptFilter` and `...subjectDeptFilter` into the same Prisma `orConditions` object caused `subjectDeptFilter.OR` to overwrite `deptFilter.OR` whenever the student's department had curriculum subjects configured (`DepartmentSubject`), causing students to see exams tagged for other departments in the same class. Combined both filters via `AND: studentDeptAndFilters` so both department targeting (`ExamDepartment`) and curriculum subject matching are enforced simultaneously.
+  - Updated `ASSESSMENT_DATA_MODEL.md`.
 - [x] **Full Backend & Frontend Production Build Verification (Post Connected Exams & Paper Settings)**:
   - **Backend**: `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` — exited `0`, 0 errors.
   - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) — exited `0` (`Compiled successfully in 3.7min`, `Finished TypeScript in 88s`, `Generating static pages using 3 workers (211/211) in 50s`, 0 errors).
