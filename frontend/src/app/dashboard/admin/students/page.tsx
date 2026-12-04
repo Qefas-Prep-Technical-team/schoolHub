@@ -95,9 +95,9 @@ export default function StudentsPage() {
   }, [todayAttendance]);
 
   const { data: classesData = [] } = useQuery({
-    queryKey: ["school-classes", schoolId],
+    queryKey: ["school-classes", schoolId, "summary"],
     queryFn: async () => {
-      const { data } = await apiClient.get(`/classes?schoolId=${schoolId}`);
+      const { data } = await apiClient.get(`/classes?schoolId=${schoolId}&students=none`);
       return data.data || [];
     },
     enabled: !!schoolId,

@@ -45,10 +45,10 @@ export default function SearchFilters({ filters, onFilterChange, hideCategoryFil
     });
 
     const { data: classes = [], isLoading: isLoadingClasses } = useQuery({
-        queryKey: ['school-classes', schoolId],
+        queryKey: ['school-classes', schoolId, 'summary'],
         queryFn: async () => {
             try {
-                const res = await apiClient.get(`/classes?schoolId=${schoolId}`);
+                const res = await apiClient.get(`/classes?schoolId=${schoolId}&students=none`);
                 const result = res.data?.data || res.data;
                 return Array.isArray(result) ? result : [];
             } catch (err) {
