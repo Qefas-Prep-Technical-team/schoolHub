@@ -1,5 +1,8 @@
 import prisma, { withRetry } from "../../../config/database";
 import { LinkEntityType, LinkStatus, LinkType, Prisma } from "@prisma/client";
+import { runThrottled } from "../../../utils/throttle";
+
+const TEACHER_POINTER_HEAL_INTERVAL_MS = 10 * 60 * 1000;
 
 /**
  * Helper to retrieve canonical active linked & disconnected teacher IDs for a school.
@@ -102,27 +105,34 @@ export const getActiveSchoolTeacherFilter = async (
     (id) => !activeTeacherIds.has(id),
   );
 
-  // Fire-and-forget cleanup of stale school pointers on claimed teachers who lack an ACTIVE SCHOOL_TEACHER link
+  // Fire-and-forget cleanup of stale school pointers on claimed teachers who lack an ACTIVE SCHOOL_TEACHER link.
+  // Throttled per school: this runs on every teacher listing, and the 4 bulk writes were
+  // repeated on each call even when nothing was stale. The returned filter does not depend on it.
   const staleFilterBase: Prisma.TeacherWhereInput =
     activeIdList.length > 0 ? { id: { notIn: activeIdList } } : {};
-  Promise.all([
-    prisma.teacher.updateMany({
-      where: { isClaimed: true, ...staleFilterBase, activeSchoolId: resolvedSchoolId },
-      data: { activeSchoolId: null },
-    }),
-    prisma.teacher.updateMany({
-      where: { isClaimed: true, ...staleFilterBase, primarySchoolId: resolvedSchoolId },
-      data: { primarySchoolId: null },
-    }),
-    prisma.teacher.updateMany({
-      where: { isClaimed: true, ...staleFilterBase, currentSchoolId: resolvedSchoolId },
-      data: { currentSchoolId: null },
-    }),
-    prisma.teacher.updateMany({
-      where: { isClaimed: true, ...staleFilterBase, schoolId: resolvedSchoolId },
-      data: { schoolId: null },
-    }),
-  ]).catch((err) => {
+  runThrottled(
+    `teacher-pointer-heal:${resolvedSchoolId}`,
+    TEACHER_POINTER_HEAL_INTERVAL_MS,
+    () =>
+      Promise.all([
+        prisma.teacher.updateMany({
+          where: { isClaimed: true, ...staleFilterBase, activeSchoolId: resolvedSchoolId },
+          data: { activeSchoolId: null },
+        }),
+        prisma.teacher.updateMany({
+          where: { isClaimed: true, ...staleFilterBase, primarySchoolId: resolvedSchoolId },
+          data: { primarySchoolId: null },
+        }),
+        prisma.teacher.updateMany({
+          where: { isClaimed: true, ...staleFilterBase, currentSchoolId: resolvedSchoolId },
+          data: { currentSchoolId: null },
+        }),
+        prisma.teacher.updateMany({
+          where: { isClaimed: true, ...staleFilterBase, schoolId: resolvedSchoolId },
+          data: { schoolId: null },
+        }),
+      ]).then(() => undefined),
+  ).catch((err) => {
     console.error("[school.getActiveSchoolTeacherFilter] Failed to heal stale teacher school pointers:", err);
   });
 
@@ -148,11 +158,17 @@ export const getActiveSchoolTeacherFilter = async (
 /**
  * Helper to retrieve canonical active linked & enrolled student filter for a school.
  * Excludes students whose link was DISCONNECTED or whose link request is still PENDING.
+ *
+ * Enrollment membership is expressed as a relation filter so Postgres evaluates it as a
+ * semi-join, instead of loading every enrollment row in the school into Node and sending
+ * the ids back as a giant IN list. Only the (small) set of exclusion candidates is checked
+ * against enrollments in Node, which keeps the resulting filter identical to before:
+ * a student enrolled in the school is never excluded.
  */
 export const getActiveSchoolStudentFilter = async (
   resolvedSchoolId: string,
 ): Promise<Prisma.StudentWhereInput> => {
-  const [links, enrollments, pendingRequests] = await Promise.all([
+  const [links, pendingRequests] = await Promise.all([
     withRetry(
       () =>
         prisma.relationshipLink.findMany({
@@ -174,14 +190,6 @@ export const getActiveSchoolStudentFilter = async (
     ),
     withRetry(
       () =>
-        prisma.classEnrollment.findMany({
-          where: { class: { schoolId: resolvedSchoolId } },
-          select: { studentId: true },
-        }),
-      "school.getActiveSchoolStudentFilter.enrollments",
-    ),
-    withRetry(
-      () =>
         prisma.linkRequest.findMany({
           where: {
             linkType: LinkType.SCHOOL_STUDENT,
@@ -200,9 +208,7 @@ export const getActiveSchoolStudentFilter = async (
     ),
   ]);
 
-  const activeStudentIds = new Set<string>(
-    enrollments.map((e) => e.studentId),
-  );
+  const activeLinkStudentIds = new Set<string>();
   const inactiveStudentIds = new Set<string>();
 
   for (const link of links) {
@@ -211,7 +217,7 @@ export const getActiveSchoolStudentFilter = async (
         ? link.leftEntityId
         : link.rightEntityId;
     if (link.status === LinkStatus.ACTIVE) {
-      activeStudentIds.add(studentId);
+      activeLinkStudentIds.add(studentId);
     } else {
       inactiveStudentIds.add(studentId);
     }
@@ -219,20 +225,39 @@ export const getActiveSchoolStudentFilter = async (
 
   for (const req of pendingRequests) {
     const sId = req.requesterStudentId || req.targetStudentId;
-    if (sId && !activeStudentIds.has(sId)) {
-      inactiveStudentIds.add(sId);
-    }
+    if (sId) inactiveStudentIds.add(sId);
   }
 
-  const excludedIds = Array.from(inactiveStudentIds).filter(
-    (id) => !activeStudentIds.has(id),
+  // Exclusion candidates: inactive/pending students that do not have an ACTIVE link.
+  const candidateIds = Array.from(inactiveStudentIds).filter(
+    (id) => !activeLinkStudentIds.has(id),
   );
+
+  // Enrolled students are always kept, so drop any candidate enrolled in this school.
+  let excludedIds = candidateIds;
+  if (candidateIds.length > 0) {
+    const enrolledCandidates = await withRetry(
+      () =>
+        prisma.classEnrollment.findMany({
+          where: {
+            studentId: { in: candidateIds },
+            class: { schoolId: resolvedSchoolId },
+          },
+          select: { studentId: true },
+          distinct: ["studentId"],
+        }),
+      "school.getActiveSchoolStudentFilter.enrolledCandidates",
+    );
+    const enrolledSet = new Set(enrolledCandidates.map((e) => e.studentId));
+    excludedIds = candidateIds.filter((id) => !enrolledSet.has(id));
+  }
 
   return {
     AND: [
       {
         OR: [
-          { id: { in: Array.from(activeStudentIds) } },
+          { id: { in: Array.from(activeLinkStudentIds) } },
+          { classes: { some: { class: { schoolId: resolvedSchoolId } } } },
           { schoolId: resolvedSchoolId },
         ],
       },
@@ -240,4 +265,3 @@ export const getActiveSchoolStudentFilter = async (
     ],
   };
 };
-

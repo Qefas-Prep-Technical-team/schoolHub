@@ -20,6 +20,9 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS "attendances_studentId_idx" ON "attendan
 
 -- Then refresh planner stats for the touched tables:
 ANALYZE "refresh_tokens";
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "class_enrollments_studentId_idx" ON "class_enrollments"("studentId");
+
+ANALYZE "class_enrollments";
 ANALYZE "grades";
 ANALYZE "relationship_links";
 ANALYZE "notifications";

@@ -475,6 +475,7 @@ model ClassEnrollment {
   student    Student  @relation(fields: [studentId], references: [id])
 
   @@unique([classId, studentId])
+  @@index([studentId])
   @@map("class_enrollments")
 }
 
