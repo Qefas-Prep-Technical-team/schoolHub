@@ -1,4 +1,9 @@
+import { Request } from "express";
 import prisma from "../../config/database";
+import {
+  validateMemberOrParentSchoolAccess,
+  validateSchoolAccess,
+} from "../school/services/school-access.service";
 import { UserRole } from "@prisma/client";
 import { canTeacherManageSubject } from "../academic/teacher-subject.permissions";
 import { canManageClass, canManageDepartment } from "../academic/academic.permissions";
@@ -126,4 +131,63 @@ export const canManageSubjectPaper = async ({
   }
 
   return false;
+};
+
+const ACTIVE_PARENT_LINK_STATUSES = ["active", "ACCEPTED", "Active"];
+
+/**
+ * Staff who may see every student's results for an exam: super admins, admins of the
+ * exam's school, the exam's own teacher, and teachers connected to the exam's school.
+ */
+export const canViewExamResultsAsStaff = async (req: Request, examId: string): Promise<boolean> => {
+  const user = req.user;
+  if (!user?.id || !examId) return false;
+  if (user.userType === "SUPER_ADMIN" || user.role === "SUPER_ADMIN") return true;
+  if (user.userType !== UserRole.ADMIN && user.userType !== UserRole.TEACHER) return false;
+
+  const exam = await prisma.exam.findUnique({
+    where: { id: examId },
+    select: { schoolId: true, teacherId: true },
+  });
+  if (!exam) return false;
+
+  if (user.userType === UserRole.TEACHER && exam.teacherId === user.id) return true;
+  if (!exam.schoolId) return false;
+
+  if (user.userType === UserRole.ADMIN) {
+    if (validateSchoolAccess(req, exam.schoolId)) return true;
+    const schoolAdmin = await prisma.schoolAdmin.findFirst({
+      where: { adminId: user.id, schoolId: exam.schoolId, active: true },
+      select: { id: true },
+    });
+    return !!schoolAdmin;
+  }
+
+  return validateMemberOrParentSchoolAccess(req, exam.schoolId);
+};
+
+/**
+ * Whether the caller may see one student's attempt, result or review for an exam:
+ * the student themself, a parent with an active link to the student, or staff who
+ * can view the exam's results.
+ */
+export const canViewStudentExamData = async (
+  req: Request,
+  examId: string,
+  studentId: string,
+): Promise<boolean> => {
+  const user = req.user;
+  if (!user?.id || !studentId) return false;
+
+  if (user.userType === UserRole.STUDENT) return user.id === studentId;
+
+  if (user.userType === UserRole.PARENT) {
+    const link = await prisma.parentChildLink.findFirst({
+      where: { parentId: user.id, studentId, status: { in: ACTIVE_PARENT_LINK_STATUSES } },
+      select: { id: true },
+    });
+    return !!link;
+  }
+
+  return canViewExamResultsAsStaff(req, examId);
 };

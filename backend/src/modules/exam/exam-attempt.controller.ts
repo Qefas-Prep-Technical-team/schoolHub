@@ -1,4 +1,9 @@
 import { Request, Response } from "express";
+import {
+  canManageExam,
+  canViewExamResultsAsStaff,
+  canViewStudentExamData,
+} from "./exam.permissions";
 import { UserRole } from "@prisma/client";
 import { z } from "zod";
 import {
@@ -72,6 +77,13 @@ export const getExamAttempt = async (req: Request, res: Response) => {
       return res.status(400).json({
         success: false,
         message: "studentId is required",
+      });
+    }
+
+    if (!(await canViewStudentExamData(req, req.params.id as string, studentId))) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to view this student's exam",
       });
     }
 
@@ -167,6 +179,13 @@ export const getExamResult = async (req: Request, res: Response) => {
       });
     }
 
+    if (!(await canViewStudentExamData(req, req.params.id as string, studentId))) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to view this student's exam",
+      });
+    }
+
     const data = await getExamResultService({
       examId: req.params.id as string,
       studentId,
@@ -200,6 +219,13 @@ export const getExamReviewData = async (req: Request, res: Response) => {
       return res.status(400).json({
         success: false,
         message: "studentId is required",
+      });
+    }
+
+    if (!(await canViewStudentExamData(req, req.params.id as string, studentId))) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to view this student's exam",
       });
     }
 
@@ -241,6 +267,13 @@ export const getMyExamAttempts = async (req: Request, res: Response) => {
 };
 export const getExamAttempts = async (req: Request, res: Response) => {
   try {
+    if (!(await canViewExamResultsAsStaff(req, req.params.id as string))) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to view attempts for this exam",
+      });
+    }
+
     const data = await getExamAttemptsService({
       examId: req.params.id as string,
       schoolId: (req.user as any)?.schoolId,
@@ -289,6 +322,21 @@ export const deleteExamAttempt = async (req: Request, res: Response) => {
       return res.status(400).json({
         success: false,
         message: "examId and studentId are required",
+      });
+    }
+
+    const allowed =
+      !!req.user &&
+      [UserRole.ADMIN, UserRole.TEACHER].includes(req.user.userType) &&
+      (await canManageExam({
+        userId: req.user.id,
+        userType: req.user.userType,
+        examId: id,
+      }));
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not allowed to manage attempts for this exam",
       });
     }
 
