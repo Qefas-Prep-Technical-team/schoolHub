@@ -44,9 +44,11 @@ export const getExamById = async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, message: 'You are not connected to a school.' });
     }
 
+    // Answer keys are for staff only. Students and parents see answers through the
+    // review/result endpoints, which respect the result release rules.
     const data = await getExamByIdService(
       req.params.id as string,
-      req.user?.userType === UserRole.STUDENT
+      req.user?.userType === UserRole.STUDENT || req.user?.userType === UserRole.PARENT
     );
 
     if (!data) {
