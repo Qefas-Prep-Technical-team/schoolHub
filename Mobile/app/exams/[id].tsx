@@ -497,6 +497,13 @@ export default function ExamDetailsScreen() {
                 Grading in Progress
               </Text>
             </View>
+          ) : resultsReleased && (exam as any)?.allowQuestionReview === false ? (
+            <View className="w-full bg-slate-100 dark:bg-slate-800/60 px-4 py-4 rounded-xl flex-row items-center justify-center border border-slate-200 dark:border-slate-700">
+              <Eye size={20} color="#64748b" style={{ marginRight: 8 }} />
+              <Text className="text-slate-600 dark:text-slate-300 font-bold tracking-widest uppercase text-xs">
+                Question review is off for this exam
+              </Text>
+            </View>
           ) : resultsReleased ? (
             <TouchableOpacity 
               className="w-full h-14 bg-emerald-600 rounded-2xl flex-row items-center justify-center shadow-lg shadow-emerald-600/30"

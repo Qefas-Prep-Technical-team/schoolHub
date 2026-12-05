@@ -78,6 +78,7 @@ export const getExamAttempt = async (req: Request, res: Response) => {
     const data = await getExamAttemptService({
       examId: req.params.id as string,
       studentId,
+      requestingUserRole: req.user.userType,
     });
 
     return res.status(200).json({
@@ -206,6 +207,7 @@ export const getExamReviewData = async (req: Request, res: Response) => {
     const data = await getExamReviewDataService({
       examId: req.params.id as string,
       studentId,
+      requestingUserRole: req.user.userType,
     });
 
     return res.status(200).json({

@@ -190,6 +190,8 @@ export async function createExamWithValidationService(
           startDate,
           allowImmediateResult:
             body.allowImmediateResult !== undefined ? body.allowImmediateResult : true,
+          allowQuestionReview:
+            body.allowQuestionReview !== undefined ? body.allowQuestionReview : true,
           resultReleaseAt,
           endDate,
           term: (body.term as Term) || null,

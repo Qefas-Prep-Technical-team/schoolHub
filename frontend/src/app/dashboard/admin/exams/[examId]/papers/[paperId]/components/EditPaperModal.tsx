@@ -47,6 +47,7 @@ const paperSchema = z.object({
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   allowImmediateResult: z.boolean().optional(),
+  allowQuestionReview: z.boolean().optional(),
   resultReleaseAt: z.string().optional(),
   shuffleQuestions: z.boolean().optional(),
   scope: z.enum(["SCHOOL", "CLASS", "DEPARTMENT"]).optional(),
@@ -151,6 +152,7 @@ export default function EditPaperModal({
       startDate: formatDateForInput(exam?.startDate) || "",
       endDate: formatDateForInput(exam?.endDate) || "",
       allowImmediateResult: exam?.allowImmediateResult ?? true,
+      allowQuestionReview: exam?.allowQuestionReview ?? true,
       resultReleaseAt: formatDateForInput(exam?.resultReleaseAt) || "",
       shuffleQuestions: !!exam?.shuffleQuestions,
       scope: exam?.scope || (exam?.classId ? "CLASS" : (exam?.departments?.length ? "DEPARTMENT" : "SCHOOL")),
@@ -181,6 +183,7 @@ export default function EditPaperModal({
         startDate: formatDateForInput(exam?.startDate) || "",
         endDate: formatDateForInput(exam?.endDate) || "",
         allowImmediateResult: exam?.allowImmediateResult ?? true,
+        allowQuestionReview: exam?.allowQuestionReview ?? true,
         resultReleaseAt: formatDateForInput(exam?.resultReleaseAt) || "",
         shuffleQuestions: !!exam?.shuffleQuestions,
         scope: exam?.scope || (exam?.classId ? "CLASS" : (exam?.departments?.length ? "DEPARTMENT" : "SCHOOL")),
@@ -207,6 +210,7 @@ export default function EditPaperModal({
         startDate: data.startDate || null,
         endDate: data.endDate || null,
         allowImmediateResult: data.allowImmediateResult,
+        allowQuestionReview: data.allowQuestionReview,
         resultReleaseAt: !data.allowImmediateResult && data.resultReleaseAt ? data.resultReleaseAt : null,
         scope: data.scope,
         classId: data.scope === "CLASS" ? data.classId : null,
@@ -228,6 +232,7 @@ export default function EditPaperModal({
           durationMinutes: data.durationMinutes,
           teacherId: data.teacherId || undefined,
           allowImmediateResult: data.allowImmediateResult,
+          allowQuestionReview: data.allowQuestionReview,
           resultReleaseAt: !data.allowImmediateResult && data.resultReleaseAt ? data.resultReleaseAt : undefined,
           shuffleQuestions: data.shuffleQuestions,
           scope: data.scope,
@@ -562,6 +567,19 @@ export default function EditPaperModal({
                             <Input type="datetime-local" {...register("resultReleaseAt")} className="rounded-2xl h-12 border-slate-200" />
                           </div>
                         )}
+
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Question Review</Label>
+                          <select
+                            {...register("allowQuestionReview", {
+                              setValueAs: (v) => v === "true" || v === true
+                            })}
+                            className="w-full h-12 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                          >
+                            <option value="true">Allowed (students can review questions)</option>
+                            <option value="false">Off (scores only, no questions or answers)</option>
+                          </select>
+                        </div>
                       </>
                     )}
                   </div>

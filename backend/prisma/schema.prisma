@@ -886,6 +886,7 @@ model Exam {
   subjectId            String?
   endDate              DateTime?
   shuffleQuestions     Boolean                @default(false)
+  allowQuestionReview  Boolean                @default(true)
   examAttempts         ExamAttempt[]
   departments          ExamDepartment[]
   subjectExamPapers    ExamSubjectPaper[]
