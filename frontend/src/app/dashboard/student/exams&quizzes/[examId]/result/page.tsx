@@ -94,6 +94,10 @@ export default function ExamResultPage() {
         return isAfter(new Date(), new Date(exam.resultReleaseAt));
     }, [exam]);
 
+    // Admins/teachers can turn question review off per exam; default is on.
+    const isQuestionReviewAllowed =
+        (result as any)?.allowQuestionReview ?? (exam as any)?.allowQuestionReview ?? true;
+
     // Enhanced Dynamic Analytics synced with School Grading System
     const analytics = useMemo(() => {
         if (!result || !attempt) return null;
@@ -273,8 +277,8 @@ export default function ExamResultPage() {
 
                                 {/* Action Buttons & Rank Banner */}
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3.5 pt-1">
-                                    {/* Question review is only available once results are released */}
-                                    {isReleased && (
+                                    {/* Question review needs released results and review switched on for this exam */}
+                                    {isReleased && isQuestionReviewAllowed !== false && (
                                         <Button
                                             onClick={() => {
                                                 setIsReviewing(true);

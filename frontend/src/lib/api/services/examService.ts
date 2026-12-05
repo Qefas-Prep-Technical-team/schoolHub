@@ -29,6 +29,7 @@ export interface Exam {
   endDate?: string;
   resultReleaseAt?: string;
   allowImmediateResult?: boolean;
+  allowQuestionReview?: boolean;
   shuffleQuestions?: boolean;
   classId?: string;
   class?: { id: string; name: string; section?: string };
@@ -141,6 +142,7 @@ export interface CreateExamDTO {
   endDate?: string;
   resultReleaseAt?: string;
   allowImmediateResult?: boolean;
+  allowQuestionReview?: boolean;
   shuffleQuestions?: boolean;
   classId?: string;
   departmentIds?: string[];
@@ -164,6 +166,7 @@ export interface CreatePaperDTO {
   startDate?: string | null;
   endDate?: string | null;
   allowImmediateResult?: boolean;
+  allowQuestionReview?: boolean;
   resultReleaseAt?: string | null;
   scope?: "SCHOOL" | "CLASS" | "DEPARTMENT";
   classId?: string | null;

@@ -334,12 +334,24 @@ export const autoSubmitExpiredAttemptService = async ({
   return submitExamAttemptService({ examId, studentId });
 };
 
+/** Students and parents are bound by an exam's question-review setting; staff are not. */
+const isLearnerFacingRole = (role?: UserRole | string) =>
+  role === UserRole.STUDENT || role === UserRole.PARENT;
+
+const questionReviewDisabledError = () =>
+  Object.assign(new Error("Question review is turned off for this exam."), {
+    statusCode: 403,
+    code: "QUESTION_REVIEW_DISABLED",
+  });
+
 export const getExamAttemptService = async ({
   examId,
   studentId,
+  requestingUserRole,
 }: {
   examId: string;
   studentId: string;
+  requestingUserRole?: UserRole;
 }) => {
   let attempt = await prisma.examAttempt.findUnique({
     where: {
@@ -416,8 +428,11 @@ export const getExamAttemptService = async ({
       ? new Date() >= new Date(attempt.exam.resultReleaseAt)
       : false;
 
-  // Scrub correct answers if exam is still in progress OR if results are not released yet
-  if (attempt.status === "IN_PROGRESS" || !isResultsReleased) {
+  // Scrub correct answers if the exam is still in progress, results are not released yet,
+  // or question review is turned off for this exam (students and parents only).
+  const reviewBlocked =
+    isLearnerFacingRole(requestingUserRole) && attempt.exam?.allowQuestionReview === false;
+  if (attempt.status === "IN_PROGRESS" || !isResultsReleased || reviewBlocked) {
     result.subjectExamAttempts.forEach((sa: any) => {
       // Deterministic shuffle if enabled
       if ((attempt as any).exam?.shuffleQuestions) {
@@ -1069,7 +1084,8 @@ export const getExamResultService = async ({
     submittedAt: attempt.submittedAt,
     subjects: subjectBreakdown,
     startedAt: attempt.startedAt,
-    isReleased
+    isReleased,
+    allowQuestionReview: attempt.exam.allowQuestionReview,
   };
 
   // Fetch class-wide statistics & All participants for ranking
@@ -1318,9 +1334,11 @@ export const getExamResultService = async ({
 export const getExamReviewDataService = async ({
   examId,
   studentId,
+  requestingUserRole,
 }: {
   examId: string;
   studentId: string;
+  requestingUserRole?: UserRole;
 }) => {
   const attempt = await prisma.examAttempt.findUnique({
     where: {
@@ -1353,6 +1371,10 @@ export const getExamReviewDataService = async ({
 
   if (!attempt) {
     throw new Error("Exam review data not found");
+  }
+
+  if (isLearnerFacingRole(requestingUserRole) && attempt.exam.allowQuestionReview === false) {
+    throw questionReviewDisabledError();
   }
 
   // Same restriction as getExamResultService

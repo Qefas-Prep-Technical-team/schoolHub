@@ -294,6 +294,9 @@ export default function ViewResultDetailsPage({ params }: { params: Promise<{ ty
     </div>
   );
 
+  // Question review can be switched off per exam by the school.
+  const isQuestionReviewDisabled = (examData as any)?.allowQuestionReview === false;
+
   const isLocked = Boolean(
     (gradeData && (gradeData.status === 'SCHEDULED' || gradeData.score == null || (gradeData.releaseDate && new Date(gradeData.releaseDate) > new Date()))) ||
     (examData && examData.resultReleaseAt && new Date(examData.resultReleaseAt) > new Date())
@@ -379,6 +382,7 @@ export default function ViewResultDetailsPage({ params }: { params: Promise<{ ty
           </button>
 
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            {!isQuestionReviewDisabled && (
             <Button
               onClick={() => {
                 if (isLocked) return;
@@ -401,6 +405,7 @@ export default function ViewResultDetailsPage({ params }: { params: Promise<{ ty
               )}
               <span>{isLocked ? 'Answers Locked' : 'Review Answers'}</span>
             </Button>
+            )}
 
             <Button
               onClick={() => setIsDossierExportModalOpen(true)}

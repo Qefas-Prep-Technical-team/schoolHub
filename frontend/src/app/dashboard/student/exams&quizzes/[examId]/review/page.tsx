@@ -175,7 +175,9 @@ export function ExamReviewContent({ examId, isTab }: { examId: string; isTab?: b
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">Review Not Available</h2>
         <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
-          Detailed question reviews are either not enabled for this exam or the official score report has not yet been released.
+          {(exam as any)?.allowQuestionReview === false
+            ? "Your school has turned off question review for this exam. You can still see your score on the result page."
+            : "Detailed question reviews are either not enabled for this exam or the official score report has not yet been released."}
         </p>
         <Button
           variant="outline"

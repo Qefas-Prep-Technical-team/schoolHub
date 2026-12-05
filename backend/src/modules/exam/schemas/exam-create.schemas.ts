@@ -69,6 +69,7 @@ export const createExamSchema = z.object({
     endDate: optionalDateString,
     resultReleaseAt: optionalDateString,
     allowImmediateResult: z.boolean().optional(),
+    allowQuestionReview: z.boolean().optional(),
     departmentIds: z
       .array(z.string().trim())
       .optional()

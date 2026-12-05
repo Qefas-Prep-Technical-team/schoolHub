@@ -191,6 +191,7 @@ export default function ExamPapersPage() {
     endDate: "",
     resultReleaseAt: "",
     allowImmediateResult: false,
+    allowQuestionReview: true,
     shuffleQuestions: false,
     scope: "SCHOOL",
     classId: "",
@@ -282,6 +283,7 @@ export default function ExamPapersPage() {
         endDate: exam.endDate ? new Date(exam.endDate).toISOString().slice(0, 16) : "",
         resultReleaseAt: exam.resultReleaseAt ? new Date(exam.resultReleaseAt).toISOString().slice(0, 16) : "",
         allowImmediateResult: !!exam.allowImmediateResult,
+        allowQuestionReview: (exam as any).allowQuestionReview !== false,
         scope: exam.scope || "SCHOOL",
         classId: exam.classId || "",
         departmentIds: attachedDeptIds,
@@ -927,6 +929,13 @@ export default function ExamPapersPage() {
                               <Input type="datetime-local" className="rounded-xl border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 h-12" value={examSettings.resultReleaseAt} onChange={(e) => setExamSettings({ ...examSettings, resultReleaseAt: e.target.value })} />
                             </div>
                           )}
+                          <div className="flex items-center justify-between gap-4 pt-1">
+                            <div className="space-y-1">
+                              <Label className="text-xs font-bold text-slate-600 dark:text-slate-400">Allow Question Review</Label>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-500 font-medium">When off, students and parents can see scores but cannot open the questions, their answers or the correct answers.</p>
+                            </div>
+                            <Switch checked={examSettings.allowQuestionReview} onCheckedChange={(checked) => setExamSettings({ ...examSettings, allowQuestionReview: checked })} />
+                          </div>
                         </div>
                       </div>
                     </div>

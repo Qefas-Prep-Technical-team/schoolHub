@@ -1326,6 +1326,7 @@ export const updateSubjectPaperService = async (paperId: string, data: {
   startDate?: Date | string | null;
   endDate?: Date | string | null;
   allowImmediateResult?: boolean;
+  allowQuestionReview?: boolean;
   resultReleaseAt?: Date | string | null;
   scope?: "SCHOOL" | "CLASS" | "DEPARTMENT";
   classId?: string | null;
@@ -1390,6 +1391,9 @@ export const updateSubjectPaperService = async (paperId: string, data: {
       }
       if (data.allowImmediateResult !== undefined) {
         examSyncData.allowImmediateResult = data.allowImmediateResult;
+      }
+      if (data.allowQuestionReview !== undefined) {
+        examSyncData.allowQuestionReview = data.allowQuestionReview;
       }
       if (data.resultReleaseAt !== undefined) {
         examSyncData.resultReleaseAt = data.resultReleaseAt ? new Date(data.resultReleaseAt) : null;
@@ -2018,6 +2022,7 @@ export const updateExamService = async (
     startDate?: Date | string | null;
     durationMinutes?: number;
     allowImmediateResult?: boolean;
+    allowQuestionReview?: boolean;
     resultReleaseAt?: Date | string | null;
     classId?: string | null;
     departmentIds?: string[];
