@@ -20,6 +20,31 @@ export interface BulkAnswerPayloadItem {
   answer: string;
 }
 
+/**
+ * Blanks answer keys on an attempt returned to a student. Used by every start/resume
+ * response, which is sent while the exam is in progress.
+ */
+function withoutAnswerKeys<T extends { subjectExamAttempts?: any[] }>(attempt: T): T {
+  return {
+    ...attempt,
+    subjectExamAttempts: (attempt.subjectExamAttempts || []).map((sa: any) =>
+      sa?.subjectPaper?.questions
+        ? {
+            ...sa,
+            subjectPaper: {
+              ...sa.subjectPaper,
+              questions: sa.subjectPaper.questions.map((q: any) => ({
+                ...q,
+                correctAnswer: "",
+                explanation: "",
+              })),
+            },
+          }
+        : sa,
+    ),
+  };
+}
+
 export const startExamAttemptService = async ({
   examId,
   studentId,
@@ -163,9 +188,10 @@ export const startExamAttemptService = async ({
             },
           },
         });
+        const safeReopened = withoutAnswerKeys(reopened);
         return {
-          ...reopened,
-          subjectAttempts: reopened.subjectExamAttempts,
+          ...safeReopened,
+          subjectAttempts: safeReopened.subjectExamAttempts,
         };
       }
       await autoSubmitExpiredAttemptService({ examId, studentId });
@@ -185,9 +211,10 @@ export const startExamAttemptService = async ({
           data: { deviceId },
         });
       }
+      const safeExisting = withoutAnswerKeys(existing);
       return {
-        ...existing,
-        subjectAttempts: existing.subjectExamAttempts || (existing as any).subjectAttempts,
+        ...safeExisting,
+        subjectAttempts: safeExisting.subjectExamAttempts,
       };
     }
   }
@@ -246,9 +273,10 @@ export const startExamAttemptService = async ({
     },
   });
 
+  const safeCreated = withoutAnswerKeys(createdAttempt);
   return {
-    ...createdAttempt,
-    subjectAttempts: createdAttempt.subjectExamAttempts,
+    ...safeCreated,
+    subjectAttempts: safeCreated.subjectExamAttempts,
   };
 };
 
