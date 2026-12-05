@@ -123,9 +123,10 @@ export const createSessionService = async ({
   return { ...session, status: mapSessionStatus(session) };
 };
 
-export const getSessionsService = async (schoolId?: string) => {
+export const getSessionsService = async (schoolId: string) => {
   const sessions = await prisma.session.findMany({
-    where: schoolId ? { schoolId } : {},
+    // Always scoped to one school: an empty filter would return every school's sessions.
+    where: { schoolId },
     include: {
       termPeriods: true,
     },

@@ -142,8 +142,10 @@ const GradesOverview: React.FC = () => {
   });
 
   const { data: sessionsData } = useQuery({
-    queryKey: ['school-sessions', selectedSchoolId],
-    queryFn: () => sessionService.getSessions(),
+    queryKey: ['school-sessions', filterId],
+    queryFn: () => sessionService.getSessions(filterId),
+    // Personal workspace has no school, so there are no school sessions to list.
+    enabled: !!filterId,
     staleTime: 1000 * 60 * 10,
   });
 

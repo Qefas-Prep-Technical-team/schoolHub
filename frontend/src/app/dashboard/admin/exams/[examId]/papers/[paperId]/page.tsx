@@ -130,7 +130,7 @@ export default function PaperDetailPage() {
   // Fetch Sessions for the selector
   const { data: sessionsData } = useQuery({
     queryKey: ["school-sessions", activeSchoolId],
-    queryFn: () => sessionService.getSessions(),
+    queryFn: () => sessionService.getSessions(activeSchoolId),
     enabled: !!activeSchoolId,
   });
 

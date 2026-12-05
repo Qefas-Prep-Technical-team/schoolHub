@@ -258,7 +258,7 @@ export default function ExamPapersPage() {
   // Fetch Sessions for the selector
   const { data: sessionsData, isLoading: isLoadingSessions } = useQuery({
     queryKey: ["school-sessions", activeSchoolId],
-    queryFn: () => sessionService.getSessions(),
+    queryFn: () => sessionService.getSessions(activeSchoolId),
     enabled: isSettingsOpen && !!activeSchoolId,
   });
 
