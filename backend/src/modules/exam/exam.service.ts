@@ -2014,6 +2014,25 @@ export const deleteQuestionService = async (questionId: string) => {
   return { success: true };
 };
 
+const UPDATABLE_EXAM_FIELDS = [
+  "title",
+  "description",
+  "instructions",
+  "startDate",
+  "endDate",
+  "durationMinutes",
+  "allowImmediateResult",
+  "allowQuestionReview",
+  "resultReleaseAt",
+  "shuffleQuestions",
+  "scope",
+  "mode",
+  "classId",
+  "sessionId",
+  "term",
+  "teacherId",
+] as const;
+
 export const updateExamService = async (
   examId: string,
   data: {
@@ -2038,8 +2057,14 @@ export const updateExamService = async (
 
   if (!existing) throw new Error("Exam not found");
 
-  const updateData: any = { ...data };
-  delete updateData.departmentIds; // Remove from direct updateData
+  // Only exam settings can be changed here. Ownership and lifecycle fields (schoolId, status,
+  // publishedAt, validatedAt, ...) are never taken from the request body; publishing has its own endpoints.
+  const updateData: any = {};
+  for (const key of UPDATABLE_EXAM_FIELDS) {
+    if ((data as Record<string, unknown>)[key] !== undefined) {
+      updateData[key] = (data as Record<string, unknown>)[key];
+    }
+  }
 
   if (data.startDate !== undefined) {
     updateData.startDate = data.startDate ? new Date(data.startDate) : null;
