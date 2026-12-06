@@ -109,6 +109,31 @@ export const getExamById = async (req: Request, res: Response) => {
       }
     }
 
+    // Supervised exams (Exam Hall Mode): questions are only served through the exam session.
+    // Students and parents get placeholders, so counts and paper structure still show on the detail page.
+    if ((userType === 'STUDENT' || userType === 'PARENT') && (data as any).requiresAccessCode) {
+      (data as any).subjectExamPapers.forEach((paper: any) => {
+        paper.readingContent = null;
+        paper.images = [];
+        paper.imageLabels = [];
+        paper.questions = (paper.questions || []).map((q: any) => ({
+          id: q.id,
+          type: q.type,
+          marks: q.marks,
+          order: q.order,
+          question: "",
+          optionA: null,
+          optionB: null,
+          optionC: null,
+          optionD: null,
+          correctAnswer: "",
+          explanation: "",
+          images: [],
+          imageLabels: [],
+        }));
+      });
+    }
+
     return res.status(200).json({
       success: true,
       data,

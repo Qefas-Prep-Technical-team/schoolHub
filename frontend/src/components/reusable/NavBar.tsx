@@ -47,7 +47,9 @@ function NavBar() {
 
     const isDashboard = pathname.startsWith("/dashboard") ||
         pathname.startsWith("/console") ||
-        pathname.startsWith("/platform");
+        pathname.startsWith("/platform") ||
+        // Exam Hall Mode pages have no site chrome or links out.
+        pathname === "/exam" || pathname.startsWith("/exam/");
 
     const isSetupFlow = pathname.startsWith("/select-plan") ||
         pathname.startsWith("/checkout") ||

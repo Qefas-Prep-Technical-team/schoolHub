@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { HallSettingsSection } from "@/components/exam-hall/HallSettingsSection";
 import ConfirmationModal from "@/app/dashboard/admin/exams/components/ui/ConfirmationModal";
 
 export default function ExamPapersPage() {
@@ -936,6 +937,13 @@ export default function ExamPapersPage() {
                             </div>
                             <Switch checked={examSettings.allowQuestionReview} onCheckedChange={(checked) => setExamSettings({ ...examSettings, allowQuestionReview: checked })} />
                           </div>
+                          <HallSettingsSection
+                            examId={examId}
+                            requiresAccessCode={exam?.requiresAccessCode}
+                            deviceChangePolicy={exam?.deviceChangePolicy}
+                            hallHref={`/dashboard/teacher/exams&quizzes/${examId}/hall`}
+                            onChanged={() => queryClient.invalidateQueries({ queryKey: ["exam", examId] })}
+                          />
                         </div>
                       </div>
                     </div>

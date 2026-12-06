@@ -1,5 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 
+/**
+ * Exam Hall Mode (docs/EXAM_HALL_MODE.md, 9.4): a device with a live exam session is sent back to
+ * its exam from every page, before any page code runs. Reads the token payload only (no
+ * verification); the API is the authority, this is for experience.
+ */
+function examHallRedirect(req: NextRequest): NextResponse | null {
+  const token = req.cookies.get("qefas_exam")?.value;
+  if (!token) return null;
+  const path = req.nextUrl.pathname;
+  if (path === "/exam" || path.startsWith("/exam/")) return null;
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))) as { examId?: string; exp?: number };
+    if (!payload.examId || typeof payload.exp !== "number" || payload.exp * 1000 <= Date.now()) return null;
+    if (!/^[A-Za-z0-9-]{1,64}$/.test(payload.examId)) return null;
+    return NextResponse.redirect(new URL(`/exam/${payload.examId}/live`, req.url));
+  } catch {
+    return null;
+  }
+}
+
 export function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const host = req.headers.get("host") || "";
@@ -20,6 +42,10 @@ export function middleware(req: NextRequest) {
   ) {
     return NextResponse.next();
   }
+
+  // 1b. Exam-first routing for a device in the middle of a supervised exam.
+  const examRedirect = examHallRedirect(req);
+  if (examRedirect) return examRedirect;
 
   // 2. Extract subdomain
   let subdomain = "";
@@ -84,6 +110,7 @@ export function middleware(req: NextRequest) {
     "/privacy",
     "/terms",
     "/data-deletion",
+    "/exam",
   ];
 
   const isSystemPath = systemPaths.some(path =>

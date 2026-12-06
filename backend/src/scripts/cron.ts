@@ -144,14 +144,10 @@ export const startCronJobs = () => {
     }
     examSweepRunning = true;
     try {
-      const now = new Date();
+      const { expiredAttemptsWhere } = await import('../modules/exam/exam-attempt.service.js');
       const expiredAttempts = await prisma.examAttempt.findMany({
-        where: {
-          status: 'IN_PROGRESS',
-          expiresAt: {
-            lte: now,
-          },
-        },
+        // Supervised (HALL) attempts are only due once their late-answer grace window has passed.
+        where: expiredAttemptsWhere(),
         select: {
           examId: true,
           studentId: true,

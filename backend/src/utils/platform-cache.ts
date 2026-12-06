@@ -16,7 +16,10 @@ export type CacheNamespace =
   | "PlatformSettings"
   | "SubscriptionPlan"
   | "PlanFeatureAccess"
-  | "SubjectExamQuestion";
+  | "SubjectExamQuestion"
+  // Exam Hall Mode (modules/exam-hall): supervised exam settings and the answer-free paper set.
+  | "HallExam"
+  | "HallPaperSet";
 
 const DEFAULT_TTL_MS = 60_000;
 
@@ -91,6 +94,11 @@ export function invalidateForModel(model: string | undefined): void {
   } else if (model === "SubjectExamQuestion" || model === "SubjectExamPaper") {
     // Paper writes can delete/move questions through nested writes, so they clear it too.
     invalidateNamespace("SubjectExamQuestion");
+    invalidateNamespace("HallPaperSet");
+    invalidateNamespace("HallExam");
+  } else if (model === "Exam" || model === "ExamDepartment" || model === "ExamSubjectPaper") {
+    invalidateNamespace("HallExam");
+    invalidateNamespace("HallPaperSet");
   }
 }
 
@@ -99,4 +107,7 @@ export const CACHED_MODELS = new Set<string>([
   ...PLATFORM_GROUP,
   "SubjectExamQuestion",
   "SubjectExamPaper",
+  "Exam",
+  "ExamDepartment",
+  "ExamSubjectPaper",
 ]);

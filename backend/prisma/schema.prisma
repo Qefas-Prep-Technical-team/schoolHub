@@ -332,6 +332,8 @@ model Student {
   hasSeenPrefectCelebration              Boolean                           @default(true)
   prefectRole                            String?
   address                                String?
+  examLockExamId                         String?
+  examLockUntil                          DateTime?
   department                             Department?                       @relation(fields: [departmentId], references: [id])
   originalSchool                         School?                           @relation("OriginalSchool", fields: [originalSchoolId], references: [id])
   school                                 School?                           @relation(fields: [schoolId], references: [id])
@@ -887,6 +889,9 @@ model Exam {
   endDate              DateTime?
   shuffleQuestions     Boolean                @default(false)
   allowQuestionReview  Boolean                @default(true)
+  requiresAccessCode   Boolean                @default(false)
+  accessCodeSecret     String?
+  deviceChangePolicy   ExamDeviceChangePolicy @default(BLOCK)
   examAttempts         ExamAttempt[]
   departments          ExamDepartment[]
   subjectExamPapers    ExamSubjectPaper[]
@@ -1036,28 +1041,33 @@ model TermPeriod {
 }
 
 model ExamAttempt {
-  id                  String               @id @default(uuid())
+  id                  String                    @id @default(uuid())
   examId              String
   studentId           String
   deviceId            String?
-  startedAt           DateTime             @default(now())
+  startedAt           DateTime                  @default(now())
   submittedAt         DateTime?
   expiresAt           DateTime?
-  status              ExamAttemptStatus    @default(IN_PROGRESS)
-  totalScore          Float                @default(0)
-  totalMarks          Float                @default(0)
-  isSubmitted         Boolean              @default(false)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  status              ExamAttemptStatus         @default(IN_PROGRESS)
+  totalScore          Float                     @default(0)
+  totalMarks          Float                     @default(0)
+  isSubmitted         Boolean                   @default(false)
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
   performanceInsight  String?
-  exam                Exam                 @relation(fields: [examId], references: [id])
-  student             Student              @relation(fields: [studentId], references: [id])
+  entryMode           ExamEntryMode             @default(DASHBOARD)
+  deviceTokenHash     String?
+  lastActivityAt      DateTime?
+  exam                Exam                      @relation(fields: [examId], references: [id])
+  student             Student                   @relation(fields: [studentId], references: [id])
   grades              Grade[]
   subjectExamAttempts SubjectExamAttempt[]
+  deviceRequests      ExamDeviceChangeRequest[]
 
   @@unique([examId, studentId])
   @@index([status, expiresAt])
   @@index([studentId])
+  @@index([examId, updatedAt])
   @@map("exam_attempts")
 }
 
@@ -1941,6 +1951,23 @@ enum AssessmentStatus {
   ARCHIVED
 }
 
+enum ExamDeviceChangePolicy {
+  BLOCK
+  AUTO_SUBMIT
+}
+
+enum ExamEntryMode {
+  DASHBOARD
+  HALL
+}
+
+enum ExamDeviceRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
 enum ExamAttemptStatus {
   IN_PROGRESS
   SUBMITTED
@@ -2464,4 +2491,36 @@ model ExamDayAccessLog {
   @@index([schoolId, loggedInAt])
   @@index([studentId, loggedInAt])
   @@map("exam_day_access_logs")
+}
+
+model ExamDeviceChangeRequest {
+  id              String                  @id @default(uuid())
+  attemptId       String
+  examId          String
+  deviceTokenHash String
+  deviceLabel     String?
+  ipAddress       String?
+  status          ExamDeviceRequestStatus @default(PENDING)
+  resolvedById    String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  resolvedAt      DateTime?
+  attempt         ExamAttempt             @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, status])
+  @@index([examId, updatedAt])
+  @@map("exam_device_change_requests")
+}
+
+model ExamHallEvent {
+  id        String   @id @default(uuid())
+  examId    String
+  studentId String?
+  attemptId String?
+  type      String
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([examId, createdAt])
+  @@map("exam_hall_events")
 }

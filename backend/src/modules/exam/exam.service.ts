@@ -1046,12 +1046,7 @@ export const getSubjectPaperByIdService = async (id: string, user?: any) => {
       const expiredSubAttempts = await prisma.subjectExamAttempt.findMany({
         where: {
           subjectPaperId: id,
-          examAttempt: {
-            status: "IN_PROGRESS",
-            expiresAt: {
-              lte: new Date(),
-            },
-          },
+          examAttempt: (await import("./exam-attempt.service.js")).expiredAttemptsWhere(),
         },
         include: {
           examAttempt: {

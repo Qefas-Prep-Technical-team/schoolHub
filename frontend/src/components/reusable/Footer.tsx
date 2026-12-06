@@ -40,7 +40,9 @@ const Footer: FC = () => {
 
     const isDashboard = pathname.startsWith("/dashboard") || 
                         pathname.startsWith("/console") || 
-                        pathname.startsWith("/platform");
+                        pathname.startsWith("/platform") ||
+        // Exam Hall Mode pages have no site chrome or links out.
+        pathname === "/exam" || pathname.startsWith("/exam/");
 
     const isSetupFlow = pathname.startsWith("/select-plan") || 
                         pathname.startsWith("/checkout") || 
@@ -86,6 +88,7 @@ const Footer: FC = () => {
                         <ul className="space-y-2">
                             <li><Link className="text-slate-400 hover:text-white transition-colors" href="/features">Features</Link></li>
                             <li><Link className="text-slate-400 hover:text-white transition-colors" href="/tutorials">Tutorials</Link></li>
+                            <li><Link className="text-slate-400 hover:text-white transition-colors" href="/exam">Exam mode for students</Link></li>
                             <li><Link className="text-slate-400 hover:text-white transition-colors" href="/pricing">Pricing</Link></li>
                             <li><Link className="text-slate-400 hover:text-white transition-colors" href="/contact">Contact Us</Link></li>
                         </ul>

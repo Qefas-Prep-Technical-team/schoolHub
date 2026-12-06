@@ -249,6 +249,15 @@ apiClient.interceptors.response.use(
     const data = error.response?.data;
     const code = data?.code;
 
+    // Exam Hall Mode: the student's account is limited to the exam while a supervised exam runs.
+    if (status === 423 && code === "EXAM_IN_PROGRESS" && typeof window !== "undefined") {
+      const path = window.location.pathname;
+      if (data?.examId && path !== "/exam" && !path.startsWith("/exam/")) {
+        window.location.href = `/exam/${encodeURIComponent(String(data.examId))}?locked=1`;
+      }
+      return Promise.reject(error);
+    }
+
     // Check if terminal auth failure occurred directly on this request
     if (code && TERMINAL_AUTH_CODES.has(code)) {
       handleSessionExpiry();

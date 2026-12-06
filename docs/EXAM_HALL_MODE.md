@@ -1,7 +1,7 @@
 # Exam Hall Mode: Supervised Exam Entry, Device Lock & Exam-First Routing
 
-> **Status:** Proposed design, not yet built. Revised for database load and network resilience (see [Section 10](#10-performance-and-resilience)).
-> **Branch for implementation:** to be created from `staging` per phase (see [Rollout](#13-rollout-plan)).
+> **Status:** Phases 0–3 built on `feat/exam-hall-mode` (web only; mobile, Phase 4, not started). Not yet run against a database or load-tested. See [Implementation notes](#17-implementation-notes) for where the build differs from this design.
+> **Branch for implementation:** `feat/exam-hall-mode` (from `staging`).
 > **Related specs:** [`ASSESSMENT_SYSTEM.md`](ASSESSMENT_SYSTEM.md), [`../ASSESSMENT_DATA_MODEL.md`](../ASSESSMENT_DATA_MODEL.md), [`LOGIN_FLOW.md`](LOGIN_FLOW.md), [`../AUTH_STATE.md`](../AUTH_STATE.md), [`MULTITENANCY_ARCHITECTURE.md`](MULTITENANCY_ARCHITECTURE.md).
 
 ---
@@ -500,10 +500,10 @@ Load test before the first real exam: extend `backend/scripts/load-test/save-ans
 
 ## 15. Open decisions
 
-1. **Which exams default to supervised?** Proposal: off by default; admins switch it on per exam (or default on for category `EXAM` only).
-2. **Who may run the Hall Screen?** Admins only, or also the exam's teacher?
+1. ~~Which exams default to supervised?~~ **Decided:** off by default; an admin (or the exam's teacher) switches it on per exam.
+2. ~~Who may run the Hall Screen?~~ **Decided:** admins of the exam's school, super admins, and the teacher who owns the exam or one of its papers.
 3. ~~Extend time from the Hall Screen~~: **decided, included in Phase 1/2** (needed to recover from outages).
-4. **Public domain(s):** confirm the single canonical domain for the lock cookie (`qefashub.com` vs `qefas.com`).
+4. ~~Public domain(s)~~: **Decided:** `.qefashub.com`.
 5. **Photo on the confirmation card:** use the existing profile photo if present; otherwise name and class only.
 
 ---
@@ -514,3 +514,44 @@ Load test before the first real exam: extend `backend/scripts/load-test/save-ans
 |---|---|
 | 2026-12-05 | Initial design. |
 | 2026-12-05 | Load and resilience review: questions served from an in-memory paper set instead of each `enter`; batched answer saves (one statement per batch); zero-query exam auth and account lock; code fetched once per window with the next code preloaded; incremental roster polling; idempotent enter/submit; offline queue, IndexedDB cache, server-time offset, late answers within the existing 10-minute grace; Extend all for outages; events written only for meaningful moments. Recorded the existing `correctAnswer` leak in the start response as Phase 0. |
+| 2026-12-05 | Built Phases 1–3 (web). Open decisions 1, 2 and 4 settled. Added Section 17 (implementation notes). |
+
+---
+
+## 17. Implementation notes
+
+Where the build differs from, or adds to, the design above.
+
+**Transport: headers, not HttpOnly API cookies (changes 7.4).** The API may be served from a different host than the website, so cookies set by the API would not reach the web middleware. Instead:
+- The frontend stores the exam session JWT in `qefas_exam` (1 day) and the device secret in `qefas_exam_device` (7 days) as `Secure`, `SameSite=Lax` cookies on `NEXT_PUBLIC_EXAM_COOKIE_DOMAIN`. They are readable by JavaScript, the same as the existing `token` cookie.
+- Every hall API call sends them as the `x-exam-session` and `x-exam-device` headers. The server checks that `sha256(device secret)` matches the JWT's device claim, so a copied `qefas_exam` alone is still useless on another device.
+- `middleware.ts` reads the (unverified) payload of `qefas_exam` only to decide the redirect; the API verifies the signature on every call.
+
+**Exam session secret.** `EXAM_SESSION_JWT_SECRET`. If it is not set, a key is derived from `JWT_ACCESS_SECRET` by HMAC, so the two token types can never be confused. Set it explicitly in production.
+
+**Access-code secret.** `exams.accessCodeSecret` is excluded from every Prisma read by a global `omit` in `config/database.ts`; the hall module reads it with one raw query and caches it.
+
+**Account lock.** Stored on the student row (`examLockExamId`, `examLockUntil`) and read from the cached auth row, so it adds no query. `/api/auth/*` and `/api/exam-hall/*` are exempt. The lock is released when the attempt is scored.
+
+**Rate limits** are in memory per backend instance, keyed by the first `X-Forwarded-For` hop (the app does not set `trust proxy`).
+
+**Files.**
+
+| Area | Location |
+|---|---|
+| Backend module | `backend/src/modules/exam-hall/` (`hall-crypto`, `exam-session`, `hall-cache`, `hall-limits`, `hall-errors`, `exam-hall.service`, `exam-hall-admin.service`, controller, routes) mounted at `/api/exam-hall` |
+| Migration | `backend/prisma/migrations/20261206000000_add_exam_hall_mode/` (idempotent; on production create the `exam_attempts (examId, updatedAt)` index with `CONCURRENTLY` first) |
+| Student pages | `frontend/src/app/exam/` (`/exam`, `/exam/[examId]`, `/live`, `/blocked`, `/done`) |
+| Shared taker | `frontend/src/app/Exams&Quizzes/exam/[examId]/ExamTakerView.tsx` (`mode: "standard" | "hall"`) |
+| Client libs | `frontend/src/lib/exam-hall/` (session cookies, API, save queue, IndexedDB paper set, messages) |
+| Hall Screen | `frontend/src/components/exam-hall/HallScreen.tsx`, routes `/dashboard/admin/exams/[examId]/hall` and `/dashboard/teacher/exams&quizzes/[examId]/hall` |
+| Settings | `HallSettingsSection` in the exam papers page Settings dialog (admin and teacher) |
+
+**Environment.**
+
+| Variable | Where | Example |
+|---|---|---|
+| `EXAM_SESSION_JWT_SECRET` | backend | long random string |
+| `NEXT_PUBLIC_EXAM_COOKIE_DOMAIN` | frontend | `.qefashub.com` |
+
+**Not done yet:** Phase 4 (mobile), unit tests, the k6 `enter` stage, and an end-to-end run on staging.

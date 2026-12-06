@@ -9,6 +9,7 @@ import academicRoutes from "../modules/academic/academic.route";
 import adminRoutes from "../modules/admin/admin.route";
 import sessionRoutes from "../modules/session/session.route";
 import examRoutes from "../modules/exam/exam.route";
+import examHallRoutes from "../modules/exam-hall/exam-hall.route";
 import assignmentRoutes from "../modules/assignment/assignment.route";
 import schoolRoutes from "../modules/school/school.route";
 import studentRoutes from "../modules/student/student.route";
@@ -38,6 +39,8 @@ router.use("/academic", authenticateToken, checkSubscription, academicRoutes);
 router.use("/admin", adminRoutes);
 router.use("/sessions", authenticateToken, checkSubscription, sessionRoutes);
 router.use("/exams", authenticateToken, checkSubscription, examRoutes);
+// Exam Hall Mode: own auth per route (exam session / invigilator login); no per-request subscription check.
+router.use("/exam-hall", examHallRoutes);
 router.use("/assignment", authenticateToken, checkSubscription, assignmentRoutes);
 router.use("/schools", schoolRoutes);
 router.use("/students", authenticateToken, studentRoutes);

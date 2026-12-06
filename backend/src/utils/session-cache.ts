@@ -23,6 +23,9 @@ export interface CachedAuthUser {
   email?: string;
   role?: string;
   adminRole?: string;
+  /** Exam Hall Mode account lock (students only): exam id and lock end in epoch ms. */
+  examLockExamId?: string;
+  examLockUntil?: number;
 }
 
 const userCache = new LRUCache<string, CachedAuthUser>({ max: MAX_ENTRIES, ttl: AUTH_CACHE_TTL_MS });

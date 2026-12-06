@@ -74,6 +74,8 @@ export const authenticateToken = async (
     let userEmail: string | undefined;
     let userRole: string | undefined;
     let adminRole: string | undefined;
+    let examLockExamId: string | undefined;
+    let examLockUntil: number | undefined;
     let userExists = false;
 
     // Captured before any lookup so a result racing with an invalidation is not cached.
@@ -89,6 +91,8 @@ export const authenticateToken = async (
       userEmail = cached.email;
       userRole = cached.role;
       adminRole = cached.adminRole;
+      examLockExamId = cached.examLockExamId;
+      examLockUntil = cached.examLockUntil;
     } else {
       // ── DB lookup wrapped in withRetry ──────────────────────────────────
       if (decoded.userType === "ADMIN") {
@@ -263,12 +267,22 @@ export const authenticateToken = async (
           () =>
             prisma.student.findUnique({
               where: { id: decoded.userId },
-              select: { isActive: true, schoolId: true, tenantId: true, name: true, email: true },
+              select: {
+                isActive: true,
+                schoolId: true,
+                tenantId: true,
+                name: true,
+                email: true,
+                examLockExamId: true,
+                examLockUntil: true,
+              },
             }),
           "authMiddleware_student_findUnique"
         );
         if (student && student.isActive !== false) {
           userExists = true;
+          examLockExamId = student.examLockExamId || undefined;
+          examLockUntil = student.examLockUntil ? student.examLockUntil.getTime() : undefined;
           schoolId = student.schoolId || undefined;
           tenantId = student.tenantId;
           userName = student.name;
@@ -325,7 +339,7 @@ export const authenticateToken = async (
         setCachedAuthUser(
           decoded.userId,
           decoded.userType,
-          { schoolId, tenantId, name: userName, email: userEmail, role: userRole, adminRole },
+          { schoolId, tenantId, name: userName, email: userEmail, role: userRole, adminRole, examLockExamId, examLockUntil },
           cacheToken,
         );
       }
@@ -337,6 +351,25 @@ export const authenticateToken = async (
         success: false,
         code: "USER_INACTIVE",
         message: "User account no longer exists or has been deactivated. Please log in again.",
+      });
+    }
+
+    // Exam Hall Mode: while a supervised exam is in progress, the student's normal login only
+    // reaches auth endpoints; everything else answers 423 so the app shows "Exam in progress".
+    // The lock is a timestamp on the student row (already loaded/cached here): no extra query,
+    // and it ends on its own even if a release write is missed.
+    if (
+      decoded.userType === "STUDENT" &&
+      examLockExamId &&
+      examLockUntil &&
+      examLockUntil > Date.now() &&
+      !/^\/api\/(auth|exam-hall)(\/|$|\?)/.test(req.originalUrl)
+    ) {
+      return res.status(423).json({
+        success: false,
+        code: "EXAM_IN_PROGRESS",
+        examId: examLockExamId,
+        message: "You have a supervised exam in progress. Return to your exam.",
       });
     }
 

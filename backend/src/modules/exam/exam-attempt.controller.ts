@@ -19,6 +19,25 @@ import {
   submitSubjectPaperAttemptService,
 } from "./exam-attempt.service";
 import { handleError } from "../../utils/error-handler";
+import { getHallExam } from "../exam-hall/hall-cache";
+
+/**
+ * Supervised exams (Exam Hall Mode) can only be started, answered and submitted through
+ * /exam-hall with an exam session; the normal-login endpoints refuse them. Uses the cached
+ * exam row, so this adds no query on the hot path.
+ */
+const rejectIfSupervised = async (req: Request, res: Response): Promise<boolean> => {
+  const examId = req.params.id as string;
+  const exam = examId ? await getHallExam(examId) : null;
+  if (!exam?.requiresAccessCode) return false;
+  res.status(403).json({
+    success: false,
+    code: "EXAM_ACCESS_CODE_REQUIRED",
+    message: "This is a supervised exam. Ask your admin or invigilator for the exam's one-time code.",
+    hallUrl: `/exam/${examId}`,
+  });
+  return true;
+};
 
 const submitAttemptBodySchema = z
   .object({
@@ -42,6 +61,8 @@ export const startExamAttempt = async (req: Request, res: Response) => {
         message: "Only students can start exams",
       });
     }
+
+    if (await rejectIfSupervised(req, res)) return;
 
     const data = await startExamAttemptService({
       examId: req.params.id as string,
@@ -111,6 +132,8 @@ export const saveExamAnswer = async (req: Request, res: Response) => {
       });
     }
 
+    if (await rejectIfSupervised(req, res)) return;
+
     const { subjectPaperId, questionId, answer } = req.body;
 
     const data = await saveExamAnswerService({
@@ -139,6 +162,8 @@ export const submitExamAttempt = async (req: Request, res: Response) => {
         message: "Only students can submit exam attempts",
       });
     }
+
+    if (await rejectIfSupervised(req, res)) return;
 
     const parsedBody = submitAttemptBodySchema.safeParse(req.body);
     const answers = parsedBody.success ? parsedBody.data?.answers : undefined;
@@ -298,6 +323,8 @@ export const submitSubjectPaper = async (req: Request, res: Response) => {
         message: "Only students can submit subject papers",
       });
     }
+
+    if (await rejectIfSupervised(req, res)) return;
 
     const data = await submitSubjectPaperAttemptService({
       examId: req.params.id as string,

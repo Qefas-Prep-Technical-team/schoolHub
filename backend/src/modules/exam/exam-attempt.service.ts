@@ -359,8 +359,27 @@ export const autoSubmitExpiredAttemptService = async ({
     return attempt;
   }
 
+  // Exam Hall Mode: answers made offline just before time ran out may still arrive, so a HALL
+  // attempt is only auto-submitted once the grace window after expiry has passed.
+  if (
+    attempt.entryMode === "HALL" &&
+    attempt.expiresAt &&
+    Date.now() <= attempt.expiresAt.getTime() + AUTO_SUBMIT_GRACE_MS
+  ) {
+    return attempt;
+  }
+
   return submitExamAttemptService({ examId, studentId });
 };
+
+/** Expired IN_PROGRESS attempts that are due for auto-submit (HALL attempts after their grace window). */
+export const expiredAttemptsWhere = (now: Date = new Date()) => ({
+  status: ExamAttemptStatus.IN_PROGRESS,
+  OR: [
+    { entryMode: "DASHBOARD" as const, expiresAt: { lte: now } },
+    { entryMode: "HALL" as const, expiresAt: { lte: new Date(now.getTime() - AUTO_SUBMIT_GRACE_MS) } },
+  ],
+});
 
 /** Students and parents are bound by an exam's question-review setting; staff are not. */
 const isLearnerFacingRole = (role?: UserRole | string) =>
@@ -901,6 +920,18 @@ export const scoreExamAttemptService = async ({
       }),
     "scoreExamAttempt_updateExamAttempt",
   );
+
+  // Exam Hall Mode: release the student's account lock as soon as the attempt is submitted.
+  if (attempt.entryMode === "HALL") {
+    await withRetry(
+      () =>
+        prisma.student.updateMany({
+          where: { id: attempt.studentId, examLockExamId: attempt.examId },
+          data: { examLockExamId: null, examLockUntil: null },
+        }),
+      "scoreExamAttempt_releaseHallLock",
+    ).catch((err) => console.error("[exam] failed to release hall lock (it expires on its own):", err));
+  }
 
   createNotification({
     recipientType: "STUDENT",
@@ -1476,10 +1507,7 @@ export const getExamAttemptsService = async ({
     const expiredInProgress = await prisma.examAttempt.findMany({
       where: {
         examId,
-        status: "IN_PROGRESS",
-        expiresAt: {
-          lte: new Date(),
-        },
+        ...expiredAttemptsWhere(),
       },
       select: {
         examId: true,

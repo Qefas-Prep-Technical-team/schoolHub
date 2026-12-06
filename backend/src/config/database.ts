@@ -85,15 +85,19 @@ export function logPoolConfig(): void {
 
 // One PrismaClient per process. Cached on globalThis so hot-reload (ts-node-dev)
 // and any accidental double import reuse the same pool instead of opening a new one.
-const basePrisma =
+const basePrisma: PrismaClient =
   global.prisma ??
-  new PrismaClient({
+  (new PrismaClient({
     ...(runtimeDatabaseUrl ? { datasources: { db: { url: runtimeDatabaseUrl } } } : {}),
+    // Never returned by ordinary exam queries: the supervised-exam code secret is read only by
+    // modules/exam-hall/hall-cache.ts (raw SQL), so no API response can include it by accident.
+    omit: { exam: { accessCodeSecret: true } },
     log:
       process.env.NODE_ENV === "development"
         ? ["query", "info", "warn", "error"]
         : ["error"],
-  });
+    // The global omit changes the client's generic type; keep the plain PrismaClient type used everywhere.
+  }) as unknown as PrismaClient);
 
 global.prisma = basePrisma;
 

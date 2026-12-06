@@ -108,6 +108,12 @@ export default function ExamDetailsPage() {
       return;
     }
 
+    // Supervised exam (Exam Hall Mode): entry needs the student code + the room's one-time code.
+    if (exam?.requiresAccessCode) {
+      router.push(`/exam/${examId}`);
+      return;
+    }
+
     // If attempt exists and in progress, just go to the taker
     if (attempt?.status === "IN_PROGRESS") {
       router.push(`/Exams&Quizzes/exam/${examId}`);
@@ -322,6 +328,15 @@ export default function ExamDetailsPage() {
              </div>
            ) : (
              <div className="flex flex-col items-center space-y-4 w-full max-w-md">
+               {exam.requiresAccessCode && (
+                 <div className="w-full flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-4 text-amber-800 dark:text-amber-200">
+                   <Lock size={18} className="mt-0.5 shrink-0" />
+                   <p className="text-sm font-medium leading-relaxed">
+                     <strong>Supervised exam.</strong> You&apos;ll need your student code and the exam&apos;s one-time code.{" "}
+                     <strong>Ask your admin or invigilator for the code.</strong>
+                   </p>
+                 </div>
+               )}
                <div className="flex flex-col sm:flex-row items-center gap-3 w-full justify-center">
                  <ShcnButton 
                    size="lg" 

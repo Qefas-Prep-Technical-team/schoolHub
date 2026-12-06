@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { examService } from "@/lib/api/services/examService";
 import { CreatePaperForm } from "./components/CreatePaperForm";
 import { sessionService } from "@/lib/api/services/sessionService";
-import { Copy, FileText, Clock, Users, Check, Loader2, ShieldCheck, ChevronLeft, Settings2, Calendar, Trash2, Link as LinkIcon, Link2Off, Globe, Lock, Unlock, AlertCircle, Shuffle, Building2, Eye, CheckCircle2, XCircle } from "lucide-react";
+import { Copy, FileText, Clock, Users, Check, Loader2, ShieldCheck, ChevronLeft, Settings2, Calendar, Trash2, Link as LinkIcon, Link2Off, Globe, Lock, Unlock, AlertCircle, Shuffle, Building2, Eye, CheckCircle2, XCircle, Search, X } from "lucide-react";
 import { useUnlinkPaper } from "@/lib/api/hooks/useExams";
 import { useUpdateGrade } from "@/lib/api/hooks/useGrades";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { HallSettingsSection } from "@/components/exam-hall/HallSettingsSection";
 import ConfirmationModal from "../../components/ui/ConfirmationModal";
 
 export default function ExamPapersPage() {
@@ -121,9 +122,18 @@ export default function ExamPapersPage() {
   });
 
   const [attemptsPage, setAttemptsPage] = useState(1);
+  const [attemptsSearch, setAttemptsSearch] = useState("");
   const ATTEMPTS_PER_PAGE = 10;
-  const totalAttemptsPages = Math.ceil(attempts.length / ATTEMPTS_PER_PAGE);
-  const paginatedAttempts = attempts.slice((attemptsPage - 1) * ATTEMPTS_PER_PAGE, attemptsPage * ATTEMPTS_PER_PAGE);
+  // Search by student name, student code or status; pagination runs on the filtered list.
+  const filteredAttempts = useMemo(() => {
+    const q = attemptsSearch.trim().toLowerCase();
+    if (!q) return attempts;
+    return attempts.filter((a: any) =>
+      [a.student?.name, a.student?.studentCode, a.status].some((v) => typeof v === "string" && v.toLowerCase().includes(q))
+    );
+  }, [attempts, attemptsSearch]);
+  const totalAttemptsPages = Math.ceil(filteredAttempts.length / ATTEMPTS_PER_PAGE);
+  const paginatedAttempts = filteredAttempts.slice((attemptsPage - 1) * ATTEMPTS_PER_PAGE, attemptsPage * ATTEMPTS_PER_PAGE);
 
   const deleteAttemptMutation = useMutation({
     mutationFn: (studentId: string) => examService.deleteExamAttempt(examId, studentId),
@@ -953,6 +963,13 @@ export default function ExamPapersPage() {
                             </div>
                             <Switch checked={examSettings.allowQuestionReview} onCheckedChange={(checked) => setExamSettings({ ...examSettings, allowQuestionReview: checked })} />
                           </div>
+                          <HallSettingsSection
+                            examId={examId}
+                            requiresAccessCode={exam?.requiresAccessCode}
+                            deviceChangePolicy={exam?.deviceChangePolicy}
+                            hallHref={`/dashboard/admin/exams/${examId}/hall`}
+                            onChanged={() => queryClient.invalidateQueries({ queryKey: ["exam", examId] })}
+                          />
                         </div>
                       </div>
                     </div>
@@ -1224,7 +1241,7 @@ export default function ExamPapersPage() {
       <div className="px-6 md:px-8 pb-12 max-w-[1600px] mx-auto">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm">
           {/* Section header */}
-          <div className="flex items-center justify-between px-8 py-5 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-8 py-5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3">
               <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                 <Users size={18} />
@@ -1237,6 +1254,35 @@ export default function ExamPapersPage() {
                 <p className="text-xs font-medium text-slate-400 mt-0.5">Students who have started or submitted this examination</p>
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            {attempts.length > 0 && (
+              <div className="relative w-full sm:w-72">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  value={attemptsSearch}
+                  onChange={(e) => {
+                    setAttemptsSearch(e.target.value);
+                    setAttemptsPage(1);
+                  }}
+                  placeholder="Search name, student code or status"
+                  aria-label="Search participants"
+                  className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 pl-10 pr-9 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition"
+                />
+                {attemptsSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttemptsSearch("");
+                      setAttemptsPage(1);
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            )}
             {attempts.some((a: any) => a.grades && a.grades.length > 0 && a.grades[0].status !== 'PUBLISHED') && (
               <button
                 onClick={() => openConfirmDialog({
@@ -1253,6 +1299,7 @@ export default function ExamPapersPage() {
                 Approve Grades
               </button>
             )}
+            </div>
           </div>
 
           {isLoadingAttempts ? (
@@ -1273,6 +1320,7 @@ export default function ExamPapersPage() {
                   <tr className="border-b border-slate-100 dark:border-slate-800">
                     <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Student</th>
                     <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+                    <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Submitted</th>
                     <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Grade Status</th>
                     <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Signature</th>
                     <th className="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Date Approved</th>
@@ -1311,6 +1359,21 @@ export default function ExamPapersPage() {
                           <span className={`inline-flex items-center gap-1 border text-[10px] font-black px-2.5 py-1 rounded-full uppercase ${statusCls}`}>
                             {attempt.status}
                           </span>
+                        </td>
+                        <td className="px-8 py-4 whitespace-nowrap">
+                          {attempt.submittedAt ? (
+                            <div>
+                              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">{format(new Date(attempt.submittedAt), "h:mm a")}</p>
+                              <p className="text-[10px] font-bold text-slate-400">{format(new Date(attempt.submittedAt), "MMM d, yyyy")}</p>
+                            </div>
+                          ) : (
+                            <div>
+                              <p className="text-[10px] font-bold text-slate-400">Not submitted</p>
+                              {attempt.startedAt && (
+                                <p className="text-[10px] font-medium text-slate-400">Started {format(new Date(attempt.startedAt), "h:mm a")}</p>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="px-8 py-4">
                           {attempt.grades && attempt.grades.length > 0 ? (
@@ -1452,6 +1515,13 @@ export default function ExamPapersPage() {
                       </tr>
                     );
                   })}
+                  {filteredAttempts.length === 0 && (
+                    <tr>
+                      <td colSpan={10} className="px-8 py-12 text-center text-sm font-bold text-slate-400">
+                        No participants match &ldquo;{attemptsSearch}&rdquo;.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
 

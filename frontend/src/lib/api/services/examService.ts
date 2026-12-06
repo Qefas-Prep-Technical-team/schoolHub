@@ -31,6 +31,9 @@ export interface Exam {
   allowImmediateResult?: boolean;
   allowQuestionReview?: boolean;
   shuffleQuestions?: boolean;
+  /** Exam Hall Mode: students need the room's one-time code to start (docs/EXAM_HALL_MODE.md). */
+  requiresAccessCode?: boolean;
+  deviceChangePolicy?: "BLOCK" | "AUTO_SUBMIT";
   classId?: string;
   class?: { id: string; name: string; section?: string };
   departments?: { department: { id: string; name: string } }[];

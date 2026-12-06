@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Bell, ChevronDown, Search, ChevronLeft, ChevronRight, User, LayoutGrid, School, QrCode, Settings, LogOut } from "lucide-react";
+import { Bell, ChevronDown, Search, ChevronLeft, ChevronRight, User, LayoutGrid, School, QrCode, Settings, LogOut, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import {
     DropdownMenu,
@@ -144,6 +144,14 @@ export default function TopNavBar({
             >
                 <Bell className="h-4 w-4" />
                 <span>Notifications</span>
+            </DropdownMenuItem>
+
+            <DropdownMenuItem
+                onClick={() => router.push("/exam")}
+                className="flex items-center gap-2 rounded-lg py-2.5 px-3 cursor-pointer text-slate-600 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-400 focus:bg-pink-500/10 focus:text-pink-600 transition-all font-medium"
+            >
+                <ClipboardCheck className="h-4 w-4" />
+                <span>Exam Mode</span>
             </DropdownMenuItem>
 
             <div className="h-px bg-slate-100 dark:bg-white/5 my-1.5" />

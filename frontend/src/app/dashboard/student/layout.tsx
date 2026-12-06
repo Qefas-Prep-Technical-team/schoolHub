@@ -7,6 +7,7 @@ import { StudentSidebar } from "./components/app-sidebar"
 import StudentBottomNav from "./components/StudentBottomNav"
 import { TrialBanner } from "@/components/subscription/TrialBanner"
 import FeatureGuard from "@/components/auth/FeatureGuard"
+import { LiveExamPrompt } from "@/components/exam-hall/LiveExamPrompt"
 
 export default function Layout({ children }: { children: React.ReactNode }) {
     const [isCollapsed, setIsCollapsed] = usePersistedSidebar(false)
@@ -31,6 +32,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         <div className="flex-1 overflow-y-auto custom-scrollbar">
                             <div className="p-4 md:p-6 lg:p-8">
                                 <TrialBanner />
+                                <LiveExamPrompt />
                                 <FeatureGuard role="student">
                                     {children}
                                 </FeatureGuard>
