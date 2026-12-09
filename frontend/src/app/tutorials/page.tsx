@@ -4,7 +4,8 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, BookOpen, RotateCcw } from "lucide-react";
 import { usePublishedTutorials } from "@/lib/tutorials/useTutorials";
-import { DASHBOARD_ROLES, type DashboardRole } from "@/lib/navigation/roleSections";
+import { DASHBOARD_ROLES } from "@/lib/navigation/roleSections";
+import { getTutorialSection, type TutorialItem } from "@/lib/tutorials/tutorialData";
 import TutorialsHero from "./components/TutorialsHero";
 import FeaturedTutorialSpotlight from "./components/FeaturedTutorialSpotlight";
 import PortalQuickAccess from "./components/PortalQuickAccess";
@@ -14,12 +15,23 @@ import { getRoleVisual } from "./components/tutorialTheme";
 import { useSignedIn } from "./components/useSignedIn";
 import {
   buildRoleSectionGroups,
-  firstRoleWithTutorials,
   matchesTutorialSearch,
-  roleFromParam,
-  roleToParam,
   tutorialsForRole,
+  viewFromParam,
+  viewToParam,
+  type PublicSectionGroup,
+  type TutorialsView,
 } from "./components/tutorialSections";
+import { buildAllGuidesGroups, type AllGuidesSectionGroup } from "./components/allGuidesTopics";
+
+type SectionGroup = PublicSectionGroup | AllGuidesSectionGroup;
+
+/** Text a guide can be found by on top of its own: its section names and audience. */
+function searchContext(item: TutorialItem, group: SectionGroup): string {
+  const own = getTutorialSection(item)?.label ?? "";
+  const audience = item.role === "ALL" ? "all roles" : getRoleVisual(item.role).label;
+  return `${group.section.label} ${own} ${audience}`;
+}
 
 function PageShell({ children }: { children: React.ReactNode }) {
   return (
@@ -69,24 +81,29 @@ function TutorialsContent() {
   const tutorials = useMemo(() => data ?? [], [data]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const roleParam = roleFromParam(searchParams.get("role"));
-  const role: DashboardRole = roleParam ?? firstRoleWithTutorials(tutorials);
-  const visual = getRoleVisual(role);
+  // "All guides" (default) combines alike sections across roles; a role tab follows its sidebar.
+  const view: TutorialsView = viewFromParam(searchParams.get("role"));
+  const role = view === "ALL" ? undefined : view;
+  const visual = getRoleVisual(view);
+  const audienceWord = role ? `${visual.shortLabel.toLowerCase()} ` : "";
 
-  const selectRole = (next: DashboardRole) => {
+  const selectRole = (next: TutorialsView) => {
     setSearchQuery("");
-    router.replace(`${pathname}?role=${roleToParam(next)}`, { scroll: false });
+    router.replace(`${pathname}?role=${viewToParam(next)}`, { scroll: false });
   };
 
-  const allGroups = useMemo(() => buildRoleSectionGroups(tutorials, role), [tutorials, role]);
+  const allGroups = useMemo<SectionGroup[]>(
+    () => (role ? buildRoleSectionGroups(tutorials, role) : buildAllGuidesGroups(tutorials)),
+    [tutorials, role]
+  );
 
-  const groups = useMemo(() => {
+  const groups = useMemo<SectionGroup[]>(() => {
     if (!searchQuery.trim()) return allGroups;
     return allGroups
       .map((group) => ({
         ...group,
         tutorials: group.tutorials.filter((t) =>
-          matchesTutorialSearch(t, searchQuery, group.section.label)
+          matchesTutorialSearch(t, searchQuery, searchContext(t, group))
         ),
       }))
       .filter((group) => group.tutorials.length > 0);
@@ -94,7 +111,8 @@ function TutorialsContent() {
 
   const featured = useMemo(() => {
     if (searchQuery.trim()) return null;
-    return tutorialsForRole(tutorials, role).find((t) => t.featured) ?? null;
+    const pool = role ? tutorialsForRole(tutorials, role) : tutorials;
+    return pool.find((t) => t.featured) ?? null;
   }, [tutorials, role, searchQuery]);
 
   // Honour #section links once that role's sections are on the page.
@@ -112,15 +130,15 @@ function TutorialsContent() {
   // Nothing published for any role (and the request succeeded).
   const catalogueEmpty = !isLoading && !isError && tutorials.length === 0;
 
-  const otherRolesWithVideos = DASHBOARD_ROLES.filter(
-    (r) => r !== role && tutorialsForRole(tutorials, r).length > 0
-  );
+  const otherRolesWithVideos = role
+    ? DASHBOARD_ROLES.filter((r) => r !== role && tutorialsForRole(tutorials, r).length > 0)
+    : [];
 
   return (
     <>
       <TutorialsHero
         tutorials={tutorials}
-        selectedRole={role}
+        selectedRole={view}
         onSelectRole={selectRole}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -171,8 +189,8 @@ function TutorialsContent() {
           </div>
           <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
             {searchQuery.trim()
-              ? `No ${visual.shortLabel.toLowerCase()} guides match “${searchQuery.trim()}”`
-              : `No ${visual.shortLabel.toLowerCase()} videos published yet`}
+              ? `No ${audienceWord}guides match “${searchQuery.trim()}”`
+              : `No ${audienceWord}videos published yet`}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6">
             {searchQuery.trim()

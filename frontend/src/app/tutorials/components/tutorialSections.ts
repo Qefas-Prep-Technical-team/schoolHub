@@ -1,5 +1,4 @@
 import {
-  DASHBOARD_ROLES,
   ROLE_AUTH_LINKS,
   ROLE_SECTIONS,
   isDashboardRole,
@@ -16,6 +15,18 @@ export function roleToParam(role: DashboardRole): string {
 export function roleFromParam(value: string | null | undefined): DashboardRole | null {
   const upper = (value ?? "").toUpperCase();
   return isDashboardRole(upper) ? upper : null;
+}
+
+/** A public tab: one role's sections, or every guide with alike sections combined. */
+export type TutorialsView = DashboardRole | "ALL";
+
+export function viewToParam(view: TutorialsView): string {
+  return view.toLowerCase();
+}
+
+/** `?role=` value to a tab. Missing or unknown values open "All guides". */
+export function viewFromParam(value: string | null | undefined): TutorialsView {
+  return roleFromParam(value) ?? "ALL";
 }
 
 export function tutorialsForRole(tutorials: TutorialItem[], role: DashboardRole): TutorialItem[] {
@@ -63,11 +74,6 @@ export function matchesTutorialSearch(item: TutorialItem, query: string, section
       (s) => s.title.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
     )
   );
-}
-
-/** Role whose tab should open first when the URL names none: the first one with tutorials. */
-export function firstRoleWithTutorials(tutorials: TutorialItem[]): DashboardRole {
-  return DASHBOARD_ROLES.find((role) => tutorialsForRole(tutorials, role).length > 0) ?? "ADMIN";
 }
 
 export interface SectionQuickLink {

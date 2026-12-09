@@ -3,23 +3,44 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import type { DashboardRole } from "@/lib/navigation/roleSections";
+import { findRoleSection, type DashboardRole } from "@/lib/navigation/roleSections";
 import TutorialCard from "./TutorialCard";
 import { getRoleVisual } from "./tutorialTheme";
 import { getSectionQuickLink, type PublicSectionGroup } from "./tutorialSections";
+import type { AllGuidesSectionGroup } from "./allGuidesTopics";
 
 interface TutorialSectionBlockProps {
-  role: DashboardRole;
-  group: PublicSectionGroup;
+  /** The role tab; omitted on "All guides", where the section combines several roles. */
+  role?: DashboardRole;
+  group: PublicSectionGroup | AllGuidesSectionGroup;
   isSignedIn: boolean;
 }
 
-/** One dashboard section on the public page: heading, divider, cards and a quick link. */
+function isCombined(group: PublicSectionGroup | AllGuidesSectionGroup): group is AllGuidesSectionGroup {
+  return "members" in group;
+}
+
+/** One section on the public page: heading, divider, cards and quick link(s). */
 export default function TutorialSectionBlock({ role, group, isSignedIn }: TutorialSectionBlockProps) {
   const { section, tutorials } = group;
   const Icon = section.icon;
-  const visual = getRoleVisual(role);
-  const quickLink = getSectionQuickLink(role, section, isSignedIn);
+  const visual = getRoleVisual(role ?? "ALL");
+  const quickLink = role ? getSectionQuickLink(role, section, isSignedIn) : null;
+
+  // "All guides": one link per role that has a guide here, to that role's own page. The page
+  // is the role section of that role's first guide in this combined section.
+  const roleLinks =
+    !role && isCombined(group)
+      ? group.roles.flatMap((r) => {
+          const item = tutorials.find(
+            (t) => (t.role === r || t.role === "ALL") && findRoleSection(r, t.sectionKey)
+          );
+          const roleSection = item ? findRoleSection(r, item.sectionKey) : undefined;
+          const link = roleSection ? getSectionQuickLink(r, roleSection, isSignedIn) : null;
+          return link ? [{ role: r, href: link.href }] : [];
+        })
+      : [];
+  const showMemberSection = !role && isCombined(group) && group.members.length > 1;
 
   return (
     <section id={section.key} aria-labelledby={`${section.key}-heading`} className="scroll-mt-28 space-y-5">
@@ -53,11 +74,35 @@ export default function TutorialSectionBlock({ role, group, isSignedIn }: Tutori
             <ArrowRight size={15} className="transform group-hover:translate-x-1 transition-transform" />
           </Link>
         )}
+
+        {roleLinks.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+            <span className="text-[11px] font-bold text-slate-400 mr-0.5">Open for</span>
+            {roleLinks.map(({ role: r, href }) => {
+              const rv = getRoleVisual(r);
+              return (
+                <Link
+                  key={r}
+                  href={href}
+                  className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full border hover:opacity-80 transition-opacity ${rv.pillClass}`}
+                >
+                  {rv.shortLabel}
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {tutorials.map((item, index) => (
-          <TutorialCard key={item.id} item={item} index={index} viewRole={role} />
+          <TutorialCard
+            key={item.id}
+            item={item}
+            index={index}
+            viewRole={role}
+            showSection={showMemberSection}
+          />
         ))}
       </div>
     </section>

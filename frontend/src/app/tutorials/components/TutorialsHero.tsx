@@ -4,14 +4,17 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Search, Sparkles, X } from "lucide-react";
 import type { TutorialItem } from "@/lib/tutorials/tutorialData";
-import { DASHBOARD_ROLES, type DashboardRole } from "@/lib/navigation/roleSections";
+import { DASHBOARD_ROLES } from "@/lib/navigation/roleSections";
 import { ROLE_VISUALS } from "./tutorialTheme";
-import { tutorialsForRole } from "./tutorialSections";
+import { tutorialsForRole, type TutorialsView } from "./tutorialSections";
+
+const TABS: readonly TutorialsView[] = ["ALL", ...DASHBOARD_ROLES];
+const tabLabel = (view: TutorialsView) => (view === "ALL" ? "All guides" : ROLE_VISUALS[view].label);
 
 interface TutorialsHeroProps {
   tutorials: TutorialItem[];
-  selectedRole: DashboardRole;
-  onSelectRole: (role: DashboardRole) => void;
+  selectedRole: TutorialsView;
+  onSelectRole: (view: TutorialsView) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   /** Nothing published yet (or still loading): hide search and the per-role counts. */
@@ -28,7 +31,8 @@ export default function TutorialsHero({
   hideCounts = false,
   hideSearch = false,
 }: TutorialsHeroProps) {
-  const getRoleCount = (role: DashboardRole) => tutorialsForRole(tutorials, role).length;
+  const getRoleCount = (view: TutorialsView) =>
+    view === "ALL" ? tutorials.length : tutorialsForRole(tutorials, view).length;
 
   return (
     <section className="relative pt-8 pb-10 sm:pb-14 text-center">
@@ -76,7 +80,11 @@ export default function TutorialsHero({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={`Search ${ROLE_VISUALS[selectedRole].shortLabel.toLowerCase()} guides by topic, page, or question...`}
+            placeholder={
+              selectedRole === "ALL"
+                ? "Search all guides by topic, page, or question..."
+                : `Search ${ROLE_VISUALS[selectedRole].shortLabel.toLowerCase()} guides by topic, page, or question...`
+            }
             className="w-full h-13 sm:h-14 px-3.5 bg-transparent text-sm sm:text-base font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
           />
           {searchQuery && (
@@ -95,7 +103,7 @@ export default function TutorialsHero({
 
       {/* Role tabs (kept in the URL as ?role=) */}
       <div role="tablist" aria-label="Choose your role" className="flex flex-wrap items-center justify-center gap-2">
-        {DASHBOARD_ROLES.map((role) => {
+        {TABS.map((role) => {
           const config = ROLE_VISUALS[role];
           const Icon = config.icon;
           const isSelected = selectedRole === role;
@@ -115,7 +123,7 @@ export default function TutorialsHero({
               }`}
             >
               <Icon size={15} className={isSelected ? "" : config.accentText} />
-              <span>{config.label}</span>
+              <span>{tabLabel(role)}</span>
               {!hideCounts && (
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${

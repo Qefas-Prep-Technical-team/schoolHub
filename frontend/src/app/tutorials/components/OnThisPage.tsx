@@ -1,7 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { groupRoleSections } from "@/lib/navigation/roleSections";
 import type { PublicSectionGroup } from "./tutorialSections";
+
+/** Consecutive sections that share a sidebar group / topic, for headings in the list. */
+function byGroup(groups: PublicSectionGroup[]) {
+  const counts = new Map(groups.map((g) => [g.section.key, g.tutorials.length]));
+  return groupRoleSections(groups.map((g) => g.section)).map((g) => ({
+    ...g,
+    sections: g.sections.map((section) => ({ section, count: counts.get(section.key) ?? 0 })),
+  }));
+}
 
 interface OnThisPageProps {
   groups: PublicSectionGroup[];
@@ -50,6 +60,7 @@ export default function OnThisPage({ groups, accentText }: OnThisPageProps) {
   const active = useActiveSection(groups.map((g) => g.section.key).join(","));
 
   if (groups.length < 2) return null;
+  const grouped = byGroup(groups);
 
   return (
     <>
@@ -67,10 +78,14 @@ export default function OnThisPage({ groups, accentText }: OnThisPageProps) {
           <option value="" disabled>
             On this page…
           </option>
-          {groups.map(({ section, tutorials }) => (
-            <option key={section.key} value={section.key}>
-              {section.label} ({tutorials.length})
-            </option>
+          {grouped.map((g) => (
+            <optgroup key={g.groupKey} label={g.group}>
+              {g.sections.map(({ section, count }) => (
+                <option key={section.key} value={section.key}>
+                  {section.label} ({count})
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>
@@ -80,31 +95,40 @@ export default function OnThisPage({ groups, accentText }: OnThisPageProps) {
         <p className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-3">
           On this page
         </p>
-        <ul className="space-y-0.5 border-l border-slate-200 dark:border-slate-800">
-          {groups.map(({ section, tutorials }) => {
-            const isActive = active === section.key;
-            return (
-              <li key={section.key}>
-                <a
-                  href={`#${section.key}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    jumpTo(section.key);
-                  }}
-                  aria-current={isActive ? "location" : undefined}
-                  className={`-ml-px flex items-center justify-between gap-2 pl-3.5 pr-1 py-1.5 border-l-2 text-[13px] transition-colors ${
-                    isActive
-                      ? `border-current font-bold ${accentText}`
-                      : "border-transparent font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  <span className="truncate">{section.label}</span>
-                  <span className="text-[11px] text-slate-400 tabular-nums">{tutorials.length}</span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-4">
+          {grouped.map((g) => (
+            <div key={g.groupKey}>
+              <p className="pl-3.5 mb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/80 dark:text-slate-500">
+                {g.group}
+              </p>
+              <ul className="space-y-0.5 border-l border-slate-200 dark:border-slate-800">
+                {g.sections.map(({ section, count }) => {
+                  const isActive = active === section.key;
+                  return (
+                    <li key={section.key}>
+                      <a
+                        href={`#${section.key}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          jumpTo(section.key);
+                        }}
+                        aria-current={isActive ? "location" : undefined}
+                        className={`-ml-px flex items-center justify-between gap-2 pl-3.5 pr-1 py-1.5 border-l-2 text-[13px] transition-colors ${
+                          isActive
+                            ? `border-current font-bold ${accentText}`
+                            : "border-transparent font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        <span className="truncate">{section.label}</span>
+                        <span className="text-[11px] text-slate-400 tabular-nums">{count}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
       </nav>
     </>
   );
