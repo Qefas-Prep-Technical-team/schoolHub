@@ -9,7 +9,7 @@ import { ROLE_VISUALS } from "./tutorialTheme";
 import { tutorialsForRole, type TutorialsView } from "./tutorialSections";
 
 const TABS: readonly TutorialsView[] = ["ALL", ...DASHBOARD_ROLES];
-const tabLabel = (view: TutorialsView) => (view === "ALL" ? "All guides" : ROLE_VISUALS[view].label);
+const tabLabel = (view: TutorialsView) => (view === "ALL" ? "All Roles" : ROLE_VISUALS[view].label);
 
 interface TutorialsHeroProps {
   tutorials: TutorialItem[];
