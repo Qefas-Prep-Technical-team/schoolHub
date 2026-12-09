@@ -95,6 +95,20 @@ function assertMediaKey(kind: "video" | "thumbnail", url: string | null, key: st
   }
 }
 
+export const TUTORIALS_NOT_READY_MESSAGE =
+  "Tutorials are not set up on this server yet: run `npx prisma generate` and apply the " +
+  "20261209000000_add_platform_tutorials migration.";
+
+/**
+ * The tutorials model delegate. Missing when the Prisma client was generated before the
+ * PlatformTutorial model existed; reported as 503 instead of crashing with a TypeError.
+ */
+function tutorialTable(): typeof prisma.platformTutorial {
+  const table = (prisma as { platformTutorial?: typeof prisma.platformTutorial }).platformTutorial;
+  if (!table) throw new TutorialServiceError(TUTORIALS_NOT_READY_MESSAGE, 503);
+  return table;
+}
+
 /** Builds the role filter: a dashboard role also sees tutorials meant for every role. */
 function roleFilter(role: TutorialRole | undefined): Prisma.PlatformTutorialWhereInput {
   if (!role) return {};
@@ -106,7 +120,7 @@ async function uniqueSlug(title: string, excludeId?: string): Promise<string> {
   const base = generateTutorialSlug(title);
   const taken = await withRetry(
     () =>
-      prisma.platformTutorial.findMany({
+      tutorialTable().findMany({
         where: {
           slug: { startsWith: base },
           ...(excludeId ? { id: { not: excludeId } } : {}),
@@ -125,7 +139,7 @@ async function uniqueSlug(title: string, excludeId?: string): Promise<string> {
 async function nextOrder(role: TutorialRole, sectionKey: string): Promise<number> {
   const result = await withRetry(
     () =>
-      prisma.platformTutorial.aggregate({
+      tutorialTable().aggregate({
         where: { role, sectionKey },
         _max: { order: true },
       }),
@@ -138,7 +152,7 @@ async function findByIdOrSlug(idOrSlug: string): Promise<PlatformTutorial | null
   const target = decodeURIComponent(idOrSlug).trim();
   return withRetry(
     () =>
-      prisma.platformTutorial.findFirst({
+      tutorialTable().findFirst({
         where: { OR: [{ id: target }, { slug: target.toLowerCase() }] },
       }),
     "TutorialService_findByIdOrSlug"
@@ -175,7 +189,7 @@ export class TutorialService {
     }
 
     const rows = await withRetry(
-      () => prisma.platformTutorial.findMany({ where, orderBy: ORDER_BY }),
+      () => tutorialTable().findMany({ where, orderBy: ORDER_BY }),
       "TutorialService_list"
     );
     return rows.map((row) => toTutorialDto(row, options.includeDrafts));
@@ -199,7 +213,7 @@ export class TutorialService {
 
     const row = await withRetry(
       () =>
-        prisma.platformTutorial.create({
+        tutorialTable().create({
           data: {
             slug,
             title: input.title,
@@ -279,7 +293,7 @@ export class TutorialService {
     if (input.isPublished !== undefined) data.isPublished = input.isPublished;
 
     const row = await withRetry(
-      () => prisma.platformTutorial.update({ where: { id: existing.id }, data }),
+      () => tutorialTable().update({ where: { id: existing.id }, data }),
       "TutorialService_update"
     );
 
@@ -294,7 +308,7 @@ export class TutorialService {
   static async setPublished(idOrSlug: string, isPublished: boolean): Promise<TutorialDto> {
     const existing = await requireTutorial(idOrSlug);
     const row = await withRetry(
-      () => prisma.platformTutorial.update({ where: { id: existing.id }, data: { isPublished } }),
+      () => tutorialTable().update({ where: { id: existing.id }, data: { isPublished } }),
       "TutorialService_setPublished"
     );
     return toTutorialDto(row, true);
@@ -311,7 +325,7 @@ export class TutorialService {
     const order = await nextOrder(role, input.sectionKey);
     const row = await withRetry(
       () =>
-        prisma.platformTutorial.update({
+        tutorialTable().update({
           where: { id: existing.id },
           data: { role, sectionKey: input.sectionKey, order },
         }),
@@ -329,7 +343,7 @@ export class TutorialService {
     assertSection(input.role, input.sectionKey);
     const ids = Array.from(new Set(input.orderedIds));
     const rows = await withRetry(
-      () => prisma.platformTutorial.findMany({ where: { id: { in: ids } } }),
+      () => tutorialTable().findMany({ where: { id: { in: ids } } }),
       "TutorialService_reorder_find"
     );
     if (rows.length !== ids.length) {
@@ -349,7 +363,7 @@ export class TutorialService {
       () =>
         prisma.$transaction(
           ids.map((id, index) =>
-            prisma.platformTutorial.update({ where: { id }, data: { order: index } })
+            tutorialTable().update({ where: { id }, data: { order: index } })
           )
         ),
       "TutorialService_reorder"
@@ -364,7 +378,7 @@ export class TutorialService {
   static async remove(idOrSlug: string): Promise<{ id: string }> {
     const existing = await requireTutorial(idOrSlug);
     await withRetry(
-      () => prisma.platformTutorial.delete({ where: { id: existing.id } }),
+      () => tutorialTable().delete({ where: { id: existing.id } }),
       "TutorialService_remove"
     );
     await deleteTutorialObjects([existing.videoKey, existing.thumbnailKey]);
@@ -380,7 +394,7 @@ export class TutorialService {
     if (candidates.length === 0) return { deleted: [] };
     const referenced = await withRetry(
       () =>
-        prisma.platformTutorial.findMany({
+        tutorialTable().findMany({
           where: {
             OR: [{ videoKey: { in: candidates } }, { thumbnailKey: { in: candidates } }],
           },

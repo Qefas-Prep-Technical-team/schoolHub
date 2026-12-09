@@ -1,6 +1,10 @@
 import { Request, Response } from "express";
 import { z, ZodError } from "zod";
-import { TutorialService } from "./tutorials.service";
+import {
+  TUTORIALS_NOT_READY_MESSAGE,
+  TutorialService,
+  TutorialServiceError,
+} from "./tutorials.service";
 import {
   CreateTutorialSchema,
   ListTutorialsQuerySchema,
@@ -30,6 +34,16 @@ function fail(res: Response, error: unknown, location: string) {
       message: first ? first.message : "Invalid request",
       errors: error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
     });
+  }
+  // Expected outcomes (not found, bad section, wrong key...): answer without a stack-trace log.
+  if (error instanceof TutorialServiceError) {
+    if (error.statusCode >= 500) console.warn(`[${location}] ${error.message}`);
+    return res.status(error.statusCode).json({ success: false, message: error.message });
+  }
+  // Table missing (migration not applied yet).
+  if ((error as { code?: string } | null)?.code === "P2021") {
+    console.warn(`[${location}] ${TUTORIALS_NOT_READY_MESSAGE}`);
+    return res.status(503).json({ success: false, message: TUTORIALS_NOT_READY_MESSAGE });
   }
   return handleError(res, error, location);
 }
