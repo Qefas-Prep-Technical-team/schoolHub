@@ -1,31 +1,59 @@
 import { Router } from "express";
 import {
-  listTutorials,
-  getTutorial,
-  saveTutorialsBatch,
-  upsertTutorial,
+  createTutorial,
   deleteTutorial,
-  resetTutorials,
+  discardTutorialUploads,
+  getAnyTutorial,
+  getPublishedTutorial,
+  getTutorialUploadUrl,
+  listAllTutorials,
+  listPublishedTutorials,
+  moveTutorial,
+  reorderTutorials,
+  setTutorialPublished,
+  updateTutorial,
 } from "./tutorials.controller";
 import { authenticatePlatformStaff, authorizePlatformRole } from "../../../middleware/platformAuthMiddleware";
+
+/** Platform roles allowed to upload and edit tutorials. Deleting stays with OWNER / TECH_ADMIN. */
+export const TUTORIAL_EDITOR_ROLES = ["OWNER", "TECH_ADMIN", "SUPPORT_AGENT"];
+export const TUTORIAL_DELETE_ROLES = ["OWNER", "TECH_ADMIN"];
 
 const router = Router();
 
 /**
- * PUBLIC ROUTES (Accessible to public frontend http://localhost:3000/tutorials and internal console)
+ * CONSOLE ROUTES (platform staff only). Mounted before the public `/:id` route so that
+ * `/manage` is never read as a tutorial id.
  */
-router.get("/", listTutorials);
-router.get("/:id", getTutorial);
+const manage = Router();
+manage.use(authenticatePlatformStaff);
+manage.get("/", listAllTutorials);
+manage.post("/", authorizePlatformRole(TUTORIAL_EDITOR_ROLES), createTutorial);
+manage.post("/reorder", authorizePlatformRole(TUTORIAL_EDITOR_ROLES), reorderTutorials);
+manage.get("/:id", getAnyTutorial);
+manage.patch("/:id", authorizePlatformRole(TUTORIAL_EDITOR_ROLES), updateTutorial);
+manage.patch("/:id/publish", authorizePlatformRole(TUTORIAL_EDITOR_ROLES), setTutorialPublished);
+manage.post("/:id/move", authorizePlatformRole(TUTORIAL_EDITOR_ROLES), moveTutorial);
+manage.delete("/:id", authorizePlatformRole(TUTORIAL_DELETE_ROLES), deleteTutorial);
+router.use("/manage", manage);
+
+router.post(
+  "/upload-url",
+  authenticatePlatformStaff,
+  authorizePlatformRole(TUTORIAL_EDITOR_ROLES),
+  getTutorialUploadUrl
+);
+router.post(
+  "/upload-discard",
+  authenticatePlatformStaff,
+  authorizePlatformRole(TUTORIAL_EDITOR_ROLES),
+  discardTutorialUploads
+);
 
 /**
- * CONSOLE ROUTES (Protected — require platform staff authentication)
+ * PUBLIC ROUTES (no auth): only published tutorials are ever returned.
  */
-router.use(authenticatePlatformStaff);
-
-router.post("/", authorizePlatformRole(["OWNER", "TECH_ADMIN", "SUPPORT_AGENT"]), saveTutorialsBatch);
-router.post("/upsert", authorizePlatformRole(["OWNER", "TECH_ADMIN", "SUPPORT_AGENT"]), upsertTutorial);
-router.delete("/:id", authorizePlatformRole(["OWNER", "TECH_ADMIN"]), deleteTutorial);
-router.post("/reset", authorizePlatformRole(["OWNER", "TECH_ADMIN"]), resetTutorials);
+router.get("/", listPublishedTutorials);
+router.get("/:id", getPublishedTutorial);
 
 export default router;
-

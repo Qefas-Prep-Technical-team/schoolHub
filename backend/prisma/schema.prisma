@@ -1609,6 +1609,39 @@ model PlatformSettings {
   @@map("platform_settings")
 }
 
+/// Public tutorials library (/tutorials). Organised by each role's dashboard sidebar section;
+/// valid section keys live in backend/src/modules/platform/tutorials/tutorials.sections.ts.
+model PlatformTutorial {
+  id            String             @id @default(uuid())
+  slug          String             @unique
+  title         String
+  summary       String
+  role          TutorialAudience   @default(ALL)
+  sectionKey    String
+  order         Int                @default(0)
+  difficulty    TutorialDifficulty @default(Beginner)
+  featured      Boolean            @default(false)
+  videoUrl      String
+  /// S3 object key when the video was uploaded through the console; null for external links.
+  videoKey      String?
+  thumbnailUrl  String?
+  thumbnailKey  String?
+  durationSec   Int?
+  steps         Json               @default("[]")
+  keyTakeaways  Json               @default("[]")
+  faqs          Json?
+  richTextGuide String?
+  isPublished   Boolean            @default(false)
+  /// Platform staff (or system admin) id that created the tutorial.
+  createdBy     String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([role, sectionKey, order])
+  @@index([isPublished])
+  @@map("platform_tutorials")
+}
+
 model EmailLog {
   id             String   @id @default(uuid())
   schoolId       String?
@@ -2523,4 +2556,18 @@ model ExamHallEvent {
 
   @@index([examId, createdAt])
   @@map("exam_hall_events")
+}
+
+enum TutorialAudience {
+  ALL
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum TutorialDifficulty {
+  Beginner
+  Intermediate
+  Advanced
 }

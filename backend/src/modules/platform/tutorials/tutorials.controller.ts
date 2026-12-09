@@ -1,161 +1,211 @@
 import { Request, Response } from "express";
+import { z, ZodError } from "zod";
 import { TutorialService } from "./tutorials.service";
-import { TutorialItemSchema, SaveTutorialsSchema } from "./tutorials.schema";
+import {
+  CreateTutorialSchema,
+  ListTutorialsQuerySchema,
+  MoveTutorialSchema,
+  PublishTutorialSchema,
+  ReorderTutorialsSchema,
+  TutorialIdParamSchema,
+  TutorialUploadUrlSchema,
+  UpdateTutorialSchema,
+} from "./tutorials.schema";
+import { createTutorialUploadUrl } from "./tutorials.storage";
 import { createActivityLog } from "../logs/logs.controller";
 import { handleError } from "../../../utils/error-handler";
 
-/**
- * Public & Internal Console: Fetch all tutorials from DB
- * GET /api/platform/tutorials
- */
-export const listTutorials = async (req: Request, res: Response) => {
-  try {
-    const tutorials = await TutorialService.getAllTutorials();
-    return res.status(200).json({
-      success: true,
-      data: tutorials,
+type StaffRequest = Request & { staff?: { id: string; role: string } };
+
+const DiscardUploadsSchema = z.object({
+  keys: z.array(z.string().trim().min(1)).min(1).max(20),
+});
+
+/** Zod errors become a readable 400; everything else goes through the shared handler. */
+function fail(res: Response, error: unknown, location: string) {
+  if (error instanceof ZodError) {
+    const first = error.issues[0];
+    return res.status(400).json({
+      success: false,
+      message: first ? first.message : "Invalid request",
+      errors: error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
     });
+  }
+  return handleError(res, error, location);
+}
+
+async function logStaffAction(
+  req: StaffRequest,
+  action: string,
+  entityId?: string,
+  details?: Record<string, unknown>
+) {
+  if (req.staff) {
+    await createActivityLog(req.staff.id, action, "PlatformTutorial", entityId, details ?? {});
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public (no auth): published tutorials only
+// ---------------------------------------------------------------------------
+
+/** GET /api/platform/tutorials?role=&sectionKey= */
+export const listPublishedTutorials = async (req: Request, res: Response) => {
+  try {
+    const query = ListTutorialsQuerySchema.parse(req.query);
+    const data = await TutorialService.list(query, { includeDrafts: false });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    return handleError(res, error, "tutorials.listTutorials");
+    return fail(res, error, "tutorials.listPublishedTutorials");
   }
 };
 
-/**
- * Public: Get single tutorial by ID
- * GET /api/platform/tutorials/:id
- */
-export const getTutorial = async (req: Request, res: Response) => {
+/** GET /api/platform/tutorials/:id (id or slug) */
+export const getPublishedTutorial = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
-    const tutorial = await TutorialService.getTutorialById(id as string);
-    if (!tutorial) {
-      return res.status(404).json({ success: false, message: "Tutorial not found" });
-    }
-    return res.status(200).json({
-      success: true,
-      data: tutorial,
-    });
+    const { id } = TutorialIdParamSchema.parse(req.params);
+    const data = await TutorialService.get(id, { includeDrafts: false });
+    if (!data) return res.status(404).json({ success: false, message: "Tutorial not found" });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    return handleError(res, error, "tutorials.getTutorial");
+    return fail(res, error, "tutorials.getPublishedTutorial");
   }
 };
 
-/**
- * Console: Save or batch update tutorials
- * POST /api/platform/tutorials
- */
-export const saveTutorialsBatch = async (req: Request, res: Response) => {
+// ---------------------------------------------------------------------------
+// Console (platform staff): drafts included
+// ---------------------------------------------------------------------------
+
+/** GET /api/platform/tutorials/manage?role=&sectionKey=&published= */
+export const listAllTutorials = async (req: Request, res: Response) => {
   try {
-    const parsed = SaveTutorialsSchema.parse(req.body);
-    const updated = await TutorialService.saveTutorials(parsed.tutorials);
-
-    const staff = (req as any).staff;
-    if (staff) {
-      await createActivityLog(
-        staff.id,
-        "SAVE_TUTORIALS_BATCH",
-        "PlatformTutorials",
-        undefined,
-        { count: updated.length }
-      );
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Tutorials successfully saved to database",
-      data: updated,
-    });
+    const query = ListTutorialsQuerySchema.parse(req.query);
+    const data = await TutorialService.list(query, { includeDrafts: true });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    return handleError(res, error, "tutorials.saveTutorialsBatch");
+    return fail(res, error, "tutorials.listAllTutorials");
   }
 };
 
-/**
- * Console: Create or update a single tutorial
- * POST /api/platform/tutorials/upsert
- */
-export const upsertTutorial = async (req: Request, res: Response) => {
+/** GET /api/platform/tutorials/manage/:id */
+export const getAnyTutorial = async (req: Request, res: Response) => {
   try {
-    const parsed = TutorialItemSchema.parse(req.body);
-    const updatedList = await TutorialService.upsertSingleTutorial(parsed);
-
-    const staff = (req as any).staff;
-    if (staff) {
-      await createActivityLog(
-        staff.id,
-        "UPSERT_TUTORIAL",
-        "PlatformTutorials",
-        parsed.id,
-        { title: parsed.title, role: parsed.role }
-      );
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Tutorial saved to database",
-      data: updatedList,
-    });
+    const { id } = TutorialIdParamSchema.parse(req.params);
+    const data = await TutorialService.get(id, { includeDrafts: true });
+    if (!data) return res.status(404).json({ success: false, message: "Tutorial not found" });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
-    return handleError(res, error, "tutorials.upsertTutorial");
+    return fail(res, error, "tutorials.getAnyTutorial");
   }
 };
 
-/**
- * Console: Delete a tutorial by ID
- * DELETE /api/platform/tutorials/:id
- */
-export const deleteTutorial = async (req: Request, res: Response) => {
+/** POST /api/platform/tutorials/manage */
+export const createTutorial = async (req: StaffRequest, res: Response) => {
   try {
-    const { id } = req.params;
-    const updatedList = await TutorialService.deleteTutorial(id as string);
-
-    const staff = (req as any).staff;
-    if (staff) {
-      await createActivityLog(
-        staff.id,
-        "DELETE_TUTORIAL",
-        "PlatformTutorials",
-        id as string,
-        {}
-      );
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Tutorial deleted from database",
-      data: updatedList,
+    const input = CreateTutorialSchema.parse(req.body);
+    const data = await TutorialService.create(input, req.staff?.id ?? null);
+    await logStaffAction(req, "CREATE_TUTORIAL", data.id, {
+      title: data.title,
+      role: data.role,
+      sectionKey: data.sectionKey,
+      isPublished: data.isPublished,
     });
+    return res.status(201).json({ success: true, message: "Tutorial created", data });
   } catch (error) {
-    return handleError(res, error, "tutorials.deleteTutorial");
+    return fail(res, error, "tutorials.createTutorial");
   }
 };
 
-/**
- * Console: Reset database catalog to institutional defaults
- * POST /api/platform/tutorials/reset
- */
-export const resetTutorials = async (req: Request, res: Response) => {
+/** PATCH /api/platform/tutorials/manage/:id */
+export const updateTutorial = async (req: StaffRequest, res: Response) => {
   try {
-    const defaults = await TutorialService.resetToDefaults();
-
-    const staff = (req as any).staff;
-    if (staff) {
-      await createActivityLog(
-        staff.id,
-        "RESET_TUTORIALS",
-        "PlatformTutorials",
-        undefined,
-        { count: defaults.length }
-      );
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Tutorials reset to default institutional catalog in database",
-      data: defaults,
-    });
+    const { id } = TutorialIdParamSchema.parse(req.params);
+    const input = UpdateTutorialSchema.parse(req.body);
+    const data = await TutorialService.update(id, input);
+    await logStaffAction(req, "UPDATE_TUTORIAL", data.id, { title: data.title });
+    return res.status(200).json({ success: true, message: "Tutorial updated", data });
   } catch (error) {
-    return handleError(res, error, "tutorials.resetTutorials");
+    return fail(res, error, "tutorials.updateTutorial");
   }
 };
 
+/** PATCH /api/platform/tutorials/manage/:id/publish */
+export const setTutorialPublished = async (req: StaffRequest, res: Response) => {
+  try {
+    const { id } = TutorialIdParamSchema.parse(req.params);
+    const { isPublished } = PublishTutorialSchema.parse(req.body);
+    const data = await TutorialService.setPublished(id, isPublished);
+    await logStaffAction(req, isPublished ? "PUBLISH_TUTORIAL" : "UNPUBLISH_TUTORIAL", data.id, {
+      title: data.title,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return fail(res, error, "tutorials.setTutorialPublished");
+  }
+};
+
+/** POST /api/platform/tutorials/manage/:id/move */
+export const moveTutorial = async (req: StaffRequest, res: Response) => {
+  try {
+    const { id } = TutorialIdParamSchema.parse(req.params);
+    const input = MoveTutorialSchema.parse(req.body);
+    const data = await TutorialService.move(id, input);
+    await logStaffAction(req, "MOVE_TUTORIAL", data.id, {
+      role: data.role,
+      sectionKey: data.sectionKey,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return fail(res, error, "tutorials.moveTutorial");
+  }
+};
+
+/** POST /api/platform/tutorials/manage/reorder */
+export const reorderTutorials = async (req: StaffRequest, res: Response) => {
+  try {
+    const input = ReorderTutorialsSchema.parse(req.body);
+    const data = await TutorialService.reorder(input);
+    await logStaffAction(req, "REORDER_TUTORIALS", undefined, {
+      role: input.role,
+      sectionKey: input.sectionKey,
+      count: input.orderedIds.length,
+    });
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return fail(res, error, "tutorials.reorderTutorials");
+  }
+};
+
+/** DELETE /api/platform/tutorials/manage/:id */
+export const deleteTutorial = async (req: StaffRequest, res: Response) => {
+  try {
+    const { id } = TutorialIdParamSchema.parse(req.params);
+    const data = await TutorialService.remove(id);
+    await logStaffAction(req, "DELETE_TUTORIAL", data.id);
+    return res.status(200).json({ success: true, message: "Tutorial deleted", data });
+  } catch (error) {
+    return fail(res, error, "tutorials.deleteTutorial");
+  }
+};
+
+/** POST /api/platform/tutorials/upload-url */
+export const getTutorialUploadUrl = async (req: StaffRequest, res: Response) => {
+  try {
+    const input = TutorialUploadUrlSchema.parse(req.body);
+    const data = await createTutorialUploadUrl(input);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return fail(res, error, "tutorials.getTutorialUploadUrl");
+  }
+};
+
+/** POST /api/platform/tutorials/upload-discard */
+export const discardTutorialUploads = async (req: StaffRequest, res: Response) => {
+  try {
+    const { keys } = DiscardUploadsSchema.parse(req.body);
+    const data = await TutorialService.discardUploads(keys);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return fail(res, error, "tutorials.discardTutorialUploads");
+  }
+};

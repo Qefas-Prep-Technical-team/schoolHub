@@ -1,4 +1,9 @@
-import { TutorialItem } from "./tutorials.schema";
+import type { LegacyTutorialItem as TutorialItem } from "./tutorials.schema";
+
+/**
+ * Legacy auto-seeded dummy catalogue. No longer served or seeded; kept only so the one-time
+ * migration (backend/scripts/migrate-tutorials-to-table.ts) can skip untouched copies of it.
+ */
 
 export const DEFAULT_TUTORIALS: TutorialItem[] = [
   // --- SCHOOL ADMIN TUTORIALS ---
