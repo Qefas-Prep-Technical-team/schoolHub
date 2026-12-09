@@ -3,36 +3,27 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Search, Sparkles, X } from "lucide-react";
-import type { TutorialItem, UserRoleCategory } from "@/lib/tutorials/tutorialData";
+import type { TutorialItem } from "@/lib/tutorials/tutorialData";
+import { DASHBOARD_ROLES, type DashboardRole } from "@/lib/navigation/roleSections";
 import { ROLE_VISUALS } from "./tutorialTheme";
+import { tutorialsForRole } from "./tutorialSections";
 
 interface TutorialsHeroProps {
   tutorials: TutorialItem[];
-  selectedRole: UserRoleCategory;
-  onSelectRole: (role: UserRoleCategory) => void;
-  selectedCategory: string;
-  onSelectCategory: (category: string) => void;
+  selectedRole: DashboardRole;
+  onSelectRole: (role: DashboardRole) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  availableCategories: string[];
 }
-
-const ROLE_ORDER: UserRoleCategory[] = ["ALL", "ADMIN", "TEACHER", "STUDENT", "PARENT"];
 
 export default function TutorialsHero({
   tutorials,
   selectedRole,
   onSelectRole,
-  selectedCategory,
-  onSelectCategory,
   searchQuery,
   onSearchChange,
-  availableCategories,
 }: TutorialsHeroProps) {
-  const getRoleCount = (role: UserRoleCategory) => {
-    if (role === "ALL") return tutorials.length;
-    return tutorials.filter((t) => t.role === role || t.role === "ALL").length;
-  };
+  const getRoleCount = (role: DashboardRole) => tutorialsForRole(tutorials, role).length;
 
   return (
     <section className="relative pt-8 pb-10 sm:pb-14 text-center">
@@ -79,7 +70,7 @@ export default function TutorialsHero({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search guides by topic, feature, or question..."
+            placeholder={`Search ${ROLE_VISUALS[selectedRole].shortLabel.toLowerCase()} guides by topic, page, or question...`}
             className="w-full h-13 sm:h-14 px-3.5 bg-transparent text-sm sm:text-base font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
           />
           {searchQuery && (
@@ -95,9 +86,9 @@ export default function TutorialsHero({
         </div>
       </motion.div>
 
-      {/* Role Filter Pills */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {ROLE_ORDER.map((role) => {
+      {/* Role tabs (kept in the URL as ?role=) */}
+      <div role="tablist" aria-label="Choose your role" className="flex flex-wrap items-center justify-center gap-2">
+        {DASHBOARD_ROLES.map((role) => {
           const config = ROLE_VISUALS[role];
           const Icon = config.icon;
           const isSelected = selectedRole === role;
@@ -107,6 +98,8 @@ export default function TutorialsHero({
             <button
               key={role}
               type="button"
+              role="tab"
+              aria-selected={isSelected}
               onClick={() => onSelectRole(role)}
               className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 isSelected
@@ -130,28 +123,6 @@ export default function TutorialsHero({
         })}
       </div>
 
-      {/* Category Chips (shown when multiple categories exist) */}
-      {availableCategories.length > 1 && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5 mt-4">
-          {["ALL", ...availableCategories].map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => onSelectCategory(cat)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                {cat === "ALL" ? "All Topics" : cat}
-              </button>
-            );
-          })}
-        </div>
-      )}
     </section>
   );
 }

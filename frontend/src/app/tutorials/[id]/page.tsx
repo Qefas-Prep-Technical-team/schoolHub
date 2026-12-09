@@ -1,122 +1,126 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
-  Play,
-  Clock,
-  Sparkles,
-  BookOpen,
-  GraduationCap,
-  Users,
-  Building2,
-  CheckCircle2,
+  ArrowRight,
   BookmarkCheck,
-  ChevronRight,
-  Share2,
-  Copy,
   Check,
-  Sigma,
-  ListOrdered,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
   HelpCircle,
+  ListOrdered,
+  Play,
+  Share2,
+  Sigma,
+  Sparkles,
   Video as VideoIcon,
-  Layers,
-  ArrowRight
 } from "lucide-react";
 import { toast } from "react-toastify";
 import VideoPlayer from "@/components/ui/VideoPlayer";
 import LaTeXRenderer from "@/components/ui/LaTeXRenderer";
 import {
-  TutorialItem,
-  fetchTutorialByIdFromDatabase,
-  fetchTutorialsFromDatabase,
-  generateTutorialSlug,
-  getTutorialSlug
+  formatDuration,
+  getTutorialSlug,
+  resolveTutorialThumbnail,
 } from "@/lib/tutorials/tutorialData";
+import { usePublishedTutorial, usePublishedTutorials } from "@/lib/tutorials/useTutorials";
+import {
+  DASHBOARD_ROLES,
+  findRoleSection,
+  isDashboardRole,
+  type DashboardRole,
+} from "@/lib/navigation/roleSections";
+import { getRoleVisual } from "../components/tutorialTheme";
+import { tutorialHref } from "../components/TutorialCard";
+import { useSignedIn } from "../components/useSignedIn";
+import {
+  getSectionQuickLink,
+  roleFromParam,
+  roleToParam,
+  tutorialsForRole,
+} from "../components/tutorialSections";
+
+function DetailSkeleton() {
+  return (
+    <main className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-white font-['Lexend'] pt-28 pb-24 px-4 sm:px-6">
+      <div className="max-w-6xl mx-auto space-y-6 animate-pulse">
+        <div className="h-6 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
+        <div className="h-10 w-2/3 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="aspect-video w-full rounded-3xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+    </main>
+  );
+}
 
 export default function TutorialDetailPage() {
+  return (
+    <Suspense fallback={<DetailSkeleton />}>
+      <TutorialDetail />
+    </Suspense>
+  );
+}
+
+function TutorialDetail() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const tutorialParam = decodeURIComponent(String(params?.id || ""));
-
-  const [tutorials, setTutorials] = useState<TutorialItem[]>([]);
-  const [directTutorial, setDirectTutorial] = useState<TutorialItem | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const roleParam = roleFromParam(searchParams.get("role"));
+  const isSignedIn = useSignedIn();
   const [copied, setCopied] = useState(false);
 
-  // Fetch tutorial and related catalog strictly from the database
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
+  // Only published tutorials are served here; drafts come back as not found.
+  const { data: tutorial, isLoading } = usePublishedTutorial(tutorialParam);
+  const { data: allTutorials } = usePublishedTutorials();
 
-    Promise.all([
-      tutorialParam ? fetchTutorialByIdFromDatabase(tutorialParam) : Promise.resolve(null),
-      fetchTutorialsFromDatabase().catch(() => [])
-    ])
-      .then(([single, all]) => {
-        if (!isMounted) return;
-        setDirectTutorial(single);
-        setTutorials(Array.isArray(all) ? all : []);
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
+  // Role the visitor is browsing as: from ?role=, else the tutorial's own role. Role-ALL
+  // tutorials without ?role= use the first role that has the section.
+  const viewRole: DashboardRole | null = useMemo(() => {
+    if (!tutorial) return null;
+    if (roleParam && (tutorial.role === "ALL" || tutorial.role === roleParam)) return roleParam;
+    if (isDashboardRole(tutorial.role)) return tutorial.role;
+    return DASHBOARD_ROLES.find((r) => findRoleSection(r, tutorial.sectionKey)) ?? "ADMIN";
+  }, [tutorial, roleParam]);
 
-    const handleUpdate = (e: Event) => {
-      const customEvent = e as CustomEvent<TutorialItem[]>;
-      if (Array.isArray(customEvent.detail)) {
-        setTutorials(customEvent.detail);
-      }
-    };
-    window.addEventListener("qefas_tutorials_updated", handleUpdate);
-    return () => {
-      isMounted = false;
-      window.removeEventListener("qefas_tutorials_updated", handleUpdate);
-    };
-  }, [tutorialParam]);
+  const section = tutorial && viewRole ? findRoleSection(viewRole, tutorial.sectionKey) : undefined;
 
-  const tutorial = useMemo(() => {
-    const normalizedParam = tutorialParam.trim().toLowerCase();
-    return (
-      tutorials.find(
-        (t) =>
-          (t.slug && t.slug.toLowerCase() === normalizedParam) ||
-          t.id.toLowerCase() === normalizedParam ||
-          generateTutorialSlug(t.title).toLowerCase() === normalizedParam
-      ) || directTutorial
-    );
-  }, [tutorials, directTutorial, tutorialParam]);
-
-  // Keep the URL slug synchronized with the tutorial's content slug
+  // Keep the URL slug synchronized with the tutorial's content slug (and keep ?role=).
   useEffect(() => {
     if (!tutorial) return;
     const canonicalSlug = getTutorialSlug(tutorial);
     if (canonicalSlug && tutorialParam && canonicalSlug !== tutorialParam) {
-      router.replace(`/tutorials/${canonicalSlug}`);
+      router.replace(tutorialHref(tutorial, roleParam ?? undefined));
     }
-  }, [tutorial, tutorialParam, router]);
+  }, [tutorial, tutorialParam, roleParam, router]);
 
-  // Related tutorials (same role or same category, excluding current)
-  const relatedTutorials = useMemo(() => {
-    if (!tutorial) return [];
-    return tutorials
-      .filter((t) => t.id !== tutorial.id && (t.role === tutorial.role || t.category === tutorial.category))
-      .slice(0, 3);
-  }, [tutorials, tutorial]);
+  // "More in this section": same section for this role, in console order. Falls back to the
+  // role's other guides when the section has only this one.
+  const related = useMemo(() => {
+    if (!tutorial || !viewRole || !allTutorials) return { inSection: true, items: [] };
+    const forRole = tutorialsForRole(allTutorials, viewRole).filter((t) => t.id !== tutorial.id);
+    const inSection = forRole
+      .filter((t) => t.sectionKey === tutorial.sectionKey)
+      .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+    if (inSection.length > 0) return { inSection: true, items: inSection.slice(0, 6) };
+    return { inSection: false, items: forRole.filter((t) => t.featured).concat(forRole.filter((t) => !t.featured)).slice(0, 3) };
+  }, [tutorial, viewRole, allTutorials]);
 
   const handleCopyLink = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      toast.success("Tutorial link copied to clipboard!");
-      setTimeout(() => setCopied(false), 2500);
-    }
+    if (typeof window === "undefined") return;
+    navigator.clipboard
+      .writeText(window.location.href)
+      .then(() => {
+        setCopied(true);
+        toast.success("Tutorial link copied to clipboard!");
+        setTimeout(() => setCopied(false), 2500);
+      })
+      .catch(() => toast.error("Could not copy the link."));
   };
 
   const getRoleTheme = (role: string) => {
@@ -159,18 +163,7 @@ export default function TutorialDetailPage() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <main className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-white font-['Lexend'] pt-28 pb-24 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto space-y-6 animate-pulse">
-          <div className="h-6 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
-          <div className="h-10 w-2/3 rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <div className="aspect-video w-full rounded-3xl bg-slate-200 dark:bg-slate-800" />
-        </div>
-      </main>
-    );
-  }
-
+  if (isLoading) return <DetailSkeleton />;
   if (!tutorial) {
     return (
       <main className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-white font-['Lexend'] pt-32 pb-24 px-4 sm:px-6">
@@ -180,7 +173,7 @@ export default function TutorialDetailPage() {
           </div>
           <h1 className="text-2xl font-black">Tutorial Not Found</h1>
           <p className="text-slate-500 dark:text-slate-400 text-sm">
-            The tutorial you are looking for does not exist or may have been updated in the management console.
+            The tutorial you are looking for does not exist or may have been unpublished.
           </p>
           <div className="pt-2">
             <Link
@@ -188,7 +181,7 @@ export default function TutorialDetailPage() {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md"
             >
               <ArrowLeft size={16} />
-              <span>Back to All Tutorials</span>
+              <span>Back to tutorials</span>
             </Link>
           </div>
         </div>
@@ -196,7 +189,13 @@ export default function TutorialDetailPage() {
     );
   }
 
-  const roleTheme = getRoleTheme(tutorial.role);
+  const role: DashboardRole = viewRole ?? "ADMIN";
+  const roleTheme = getRoleTheme(role);
+  const roleVisual = getRoleVisual(role);
+  const roleTabHref = `/tutorials?role=${roleToParam(role)}`;
+  const quickLink = section ? getSectionQuickLink(role, section, isSignedIn) : null;
+  const duration = formatDuration(tutorial.durationSec);
+  const SectionIcon = section?.icon;
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-white font-['Lexend'] overflow-x-hidden pt-24 sm:pt-28 pb-16 sm:pb-24 selection:bg-blue-500 selection:text-white">
@@ -214,14 +213,31 @@ export default function TutorialDetailPage() {
               className="inline-flex items-center gap-1.5 font-bold text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition-colors"
             >
               <ArrowLeft size={16} />
-              <span>All Tutorials</span>
+              <span>Tutorials</span>
             </Link>
             <ChevronRight size={14} className="text-slate-400" />
-            <span className={`px-2.5 py-0.5 rounded-full font-black text-[10px] sm:text-[11px] uppercase tracking-wider border ${roleTheme.bg} ${roleTheme.text} ${roleTheme.border}`}>
-              {tutorial.role}
-            </span>
-            <ChevronRight size={14} className="text-slate-400" />
-            <span className="text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[140px] xs:max-w-[200px] sm:max-w-md">
+            <Link
+              href={roleTabHref}
+              className={`px-2.5 py-0.5 rounded-full font-black text-[10px] sm:text-[11px] uppercase tracking-wider border hover:opacity-80 ${roleTheme.bg} ${roleTheme.text} ${roleTheme.border}`}
+            >
+              {roleVisual.shortLabel}
+            </Link>
+            {section && (
+              <>
+                <ChevronRight size={14} className="text-slate-400" />
+                <Link
+                  href={`${roleTabHref}#${section.key}`}
+                  className="font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
+                  {section.label}
+                </Link>
+              </>
+            )}
+            <ChevronRight size={14} className="text-slate-400 hidden sm:block" />
+            <span
+              aria-current="page"
+              className="hidden sm:inline text-slate-500 dark:text-slate-400 font-semibold truncate max-w-md"
+            >
               {tutorial.title}
             </span>
           </div>
@@ -239,16 +255,21 @@ export default function TutorialDetailPage() {
         {/* Tutorial Header */}
         <div className="space-y-3 sm:space-y-4">
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            <span className="text-xs font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              {tutorial.category}
-            </span>
+            {section && SectionIcon && (
+              <span className="text-xs font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                <SectionIcon size={13} className={roleTheme.text} />
+                <span>{section.label}</span>
+              </span>
+            )}
             <span className="text-xs font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
               {tutorial.difficulty}
             </span>
-            <span className="text-xs font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Clock size={13} className="text-blue-500" />
-              <span>{tutorial.duration}</span>
-            </span>
+            {duration && (
+              <span className="text-xs font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Clock size={13} className="text-blue-500" />
+                <span>{duration}</span>
+              </span>
+            )}
             {tutorial.featured && (
               <span className="text-xs font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
                 <Sparkles size={12} />
@@ -264,6 +285,16 @@ export default function TutorialDetailPage() {
           <p className="text-sm sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-4xl">
             {tutorial.summary}
           </p>
+
+          {quickLink && (
+            <Link
+              href={quickLink.href}
+              className={`group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border bg-white dark:bg-slate-900 shadow-sm hover:shadow-md transition-all ${roleTheme.text} ${roleTheme.border}`}
+            >
+              <span>{quickLink.label}</span>
+              <ArrowRight size={15} className="transform group-hover:translate-x-1 transition-transform" />
+            </Link>
+          )}
         </div>
 
         {/* 1. VIDEO COMES FIRST (Primary requested feature) */}
@@ -274,7 +305,7 @@ export default function TutorialDetailPage() {
             <VideoPlayer
               videoUrl={tutorial.videoUrl}
               title={tutorial.title}
-              poster={tutorial.thumbnail}
+              poster={resolveTutorialThumbnail(tutorial)}
               variant="cinema"
             />
           </div>
@@ -300,6 +331,8 @@ export default function TutorialDetailPage() {
 
         {/* 2. FOLLOWED BY THE STEP-BY-STEP GUIDE */}
         <section className="space-y-6 sm:space-y-8 pt-2 sm:pt-4">
+          {tutorial.steps.length > 0 && (
+          <>
           <div className="flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div className="size-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
               <ListOrdered size={16} />
@@ -345,6 +378,8 @@ export default function TutorialDetailPage() {
               </motion.div>
             ))}
           </div>
+          </>
+          )}
 
           {/* Rich LaTeX & Documentation Manual (if present) */}
           {tutorial.richTextGuide && (
@@ -385,22 +420,24 @@ export default function TutorialDetailPage() {
           )}
         </section>
 
-        {/* 3. RELATED TUTORIALS */}
-        {relatedTutorials.length > 0 && (
+        {/* 3. MORE IN THIS SECTION */}
+        {related.items.length > 0 && (
           <section className="space-y-6 pt-8 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                  Continue Learning
+                  {related.inSection && section ? `More in ${section.label}` : `More ${roleVisual.shortLabel.toLowerCase()} guides`}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  More recommended tutorials for {tutorial.role.toLowerCase()}s
+                  {related.inSection
+                    ? "Keep going with the next videos for this page of your dashboard."
+                    : `Other walkthroughs for ${roleVisual.label.toLowerCase()}.`}
                 </p>
               </div>
 
               <Link
-                href="/tutorials"
-                className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                href={section && related.inSection ? `${roleTabHref}#${section.key}` : roleTabHref}
+                className="shrink-0 text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 flex items-center gap-1"
               >
                 <span>View all</span>
                 <ArrowRight size={14} />
@@ -408,38 +445,47 @@ export default function TutorialDetailPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-              {relatedTutorials.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/tutorials/${getTutorialSlug(item)}`}
-                  className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-md hover:border-blue-500/50 transition-all flex flex-col group"
-                >
-                  <div className="relative aspect-video bg-slate-950 overflow-hidden">
-                    <Image
-                      src={item.thumbnail || "/image/backgroundSchool.jpg"}
-                      alt={item.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-80"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                    <div className="absolute top-2.5 right-2.5 text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full">
-                      {item.duration}
+              {related.items.map((item) => {
+                const itemDuration = formatDuration(item.durationSec);
+                const itemSection = findRoleSection(role, item.sectionKey);
+                return (
+                  <Link
+                    key={item.id}
+                    href={tutorialHref(item, role)}
+                    className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-md hover:border-blue-500/50 transition-all flex flex-col group"
+                  >
+                    <div className="relative aspect-video bg-slate-950 overflow-hidden">
+                      <Image
+                        src={resolveTutorialThumbnail(item)}
+                        alt={item.title}
+                        fill
+                        unoptimized
+                        sizes="(min-width: 768px) 33vw, 100vw"
+                        className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-80"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                      {itemDuration && (
+                        <div className="absolute top-2.5 right-2.5 text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full">
+                          {itemDuration}
+                        </div>
+                      )}
+                      <div className="absolute inset-0 m-auto size-10 rounded-full bg-blue-600/90 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
+                        <Play size={16} className="fill-white ml-0.5" />
+                      </div>
                     </div>
-                    <div className="absolute inset-0 m-auto size-10 rounded-full bg-blue-600/90 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
-                      <Play size={16} className="fill-white ml-0.5" />
-                    </div>
-                  </div>
 
-                  <div className="p-4 flex-1 flex flex-col justify-between space-y-2">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      {item.title}
-                    </h4>
-                    <span className="text-[11px] font-semibold text-slate-400">
-                      {item.category} • {item.difficulty}
-                    </span>
-                  </div>
-                </Link>
-              ))}
+                    <div className="p-4 flex-1 flex flex-col justify-between space-y-2">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                        {item.title}
+                      </h4>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {!related.inSection && itemSection ? `${itemSection.label} • ` : ""}
+                        {item.difficulty}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         )}
