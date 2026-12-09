@@ -1,5 +1,7 @@
 "use client"
 
+import { TEACHER_DASHBOARD_SECTIONS, groupRoleSections } from "@/lib/navigation/roleSections"
+
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
@@ -21,26 +23,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-    LayoutDashboard,
-    BookOpen,
-    BookOpenCheck,
-    ClipboardList,
     CalendarDays,
-    BarChart3,
-    Users,
-    MessageSquare,
-    BellRing,
-    Settings,
-    UserCircle,
-    LifeBuoy,
-    FileCheck2,
-    FileSpreadsheet,
-    FileText,
-    BookMarked,
-    Brain,
-    CalendarClock,
-    Award,
-    School,
     User2,
     ChevronUp,
     ChevronDown,
@@ -48,10 +31,8 @@ import {
     ChevronLeft,
     LogOut,
     Copy,
-    Share2,
     LucideIcon,
     Loader2,
-    CreditCard
 } from "lucide-react";
 import { useTeacherProfile } from "@/lib/api/hooks/useTeacher"
 import { Box, Typography } from "@mui/material"
@@ -73,56 +54,19 @@ interface MenuItem {
 }
 
 // Corrected menu items with feature keys
-export const menuGroups: { label: string; items: MenuItem[] }[] = [
-    {
-        label: "Primary",
-        items: [
-            { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard/teacher", featureKey: "dashboard" },
-            { icon: School, label: "School Profile", href: "/dashboard/teacher/school-profile", featureKey: "schoolProfile" },
-            { icon: Users, label: "Students", href: "/dashboard/teacher/students", featureKey: "students" },
-            { icon: User2, label: "Parents", href: "/dashboard/teacher/parents", featureKey: "parents" },
-            { icon: BookOpenCheck, label: "My Classes", href: "/dashboard/teacher/my-classes", featureKey: "classes" },
-        ]
-    },
-    {
-        label: "Academic",
-        items: [
-            { icon: BookOpen, label: "Subjects", href: "/dashboard/teacher/subjects", featureKey: "subjects" },
-            { icon: ClipboardList, label: "Assignments", href: "/dashboard/teacher/assignments", featureKey: "assignments" },
-            { icon: Award, label: "Grades", href: "/dashboard/teacher/grades", featureKey: "grades" },
-            { icon: FileSpreadsheet, label: "Offline Grades", href: "/dashboard/teacher/offline-grades", featureKey: "offlineGrades" },
-            { icon: FileCheck2, label: "Final Result", href: "/dashboard/teacher/records", featureKey: "records" },
-            { icon: FileCheck2, label: "Exams & Quizzes", href: "/dashboard/teacher/exams&quizzes", featureKey: "exams" },
-            { icon: CalendarClock, label: "Timetable", href: "/dashboard/teacher/timetable", featureKey: "timetable" },
-            { icon: BarChart3, label: "Performance Reports", href: "/dashboard/teacher/reports", featureKey: "reports" },
-        ]
-    },
-    {
-        label: "Ecosystem",
-        items: [
-            { icon: Share2, label: "Linking Hub", href: "/dashboard/teacher/linking", featureKey: "linking" },
-            { icon: Brain, label: "AI Tools", href: "/dashboard/teacher/ai-tools", featureKey: "aiTools" },
-            { icon: BookMarked, label: "Resources", href: "/dashboard/teacher/resources", featureKey: "resources" },
-            { icon: FileText, label: "Documents", href: "/dashboard/teacher/documents", featureKey: "documents" },
-        ]
-    },
-    {
-        label: "Communication",
-        items: [
-            { icon: MessageSquare, label: "Messages", href: "/dashboard/teacher/messages", featureKey: "messages" },
-            { icon: BellRing, label: "Notifications", href: "/dashboard/teacher/notifications", featureKey: "notifications" },
-        ]
-    },
-    {
-        label: "Account",
-        items: [
-            { icon: UserCircle, label: "My Profile", href: "/dashboard/teacher/profile", featureKey: "profile" },
-            { icon: CreditCard, label: "Subscription", href: "/dashboard/teacher/billing", featureKey: "billing" },
-            { icon: Settings, label: "System Settings", href: "/dashboard/teacher/settings", featureKey: "settings" },
-            { icon: LifeBuoy, label: "Help & Support", href: "/dashboard/teacher/support", featureKey: "support" },
-        ]
-    }
-];
+// Built from the shared role sections (lib/navigation/roleSections.ts) so the sidebar,
+// the console page manifests and the tutorials library stay in sync.
+export const menuGroups: { label: string; items: MenuItem[] }[] = groupRoleSections(
+    TEACHER_DASHBOARD_SECTIONS
+).map((group) => ({
+    label: group.group,
+    items: group.sections.map((section) => ({
+        icon: section.icon,
+        label: section.label,
+        href: section.href,
+        featureKey: section.featureKey as FeatureTeacherFlagKey,
+    })),
+}));
 
 export function AppSidebar() {
     const { state, toggleSidebar } = useSidebar()

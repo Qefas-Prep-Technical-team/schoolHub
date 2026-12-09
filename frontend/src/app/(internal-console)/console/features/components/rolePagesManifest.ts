@@ -1,3 +1,10 @@
+import {
+  PARENT_DASHBOARD_SECTIONS,
+  STUDENT_DASHBOARD_SECTIONS,
+  TEACHER_DASHBOARD_SECTIONS,
+  type DashboardSection,
+} from "@/lib/navigation/roleSections";
+
 export interface RolePageManifestItem {
   featureKey: string;
   label: string;
@@ -6,76 +13,110 @@ export interface RolePageManifestItem {
   description: string;
 }
 
+/**
+ * Pages, labels, links and order come from the shared role sections
+ * (`lib/navigation/roleSections.ts`), which the dashboard sidebars also use, so this
+ * manifest cannot drift from the sidebars. Only the descriptions live here, keyed by
+ * section key.
+ */
+function buildManifest(
+  sections: DashboardSection[],
+  descriptions: Record<string, string>
+): RolePageManifestItem[] {
+  return sections.map((section) => ({
+    featureKey: section.featureKey,
+    label: section.label,
+    href: section.href,
+    section: section.group,
+    description: descriptions[section.key] ?? "",
+  }));
+}
+
+const TEACHER_DESCRIPTIONS: Record<string, string> = {
+  dashboard: "Teacher home portal with attendance stats, recent activity, and timetable",
+  "school-profile": "Institutional profile, leadership, and grading system of the currently selected school",
+  students: "List of students enrolled across assigned classes and cohorts",
+  parents: "Parent directory with contact info and linkage status for enrolled students",
+  classes: "Assigned class arms, subjects, and classroom roster controls",
+  subjects: "Assigned syllabus subjects, topics, and lesson plan outlines",
+  assignments: "Homework creation, student submissions, and grading ledger",
+  grades: "Continuous assessment scores, exam grades, and gradebook management",
+  "offline-grades": "Offline score entry and bulk CSV spreadsheet synchronization",
+  "final-results": "Termly report cards, cumulative rankings, and remarks",
+  exams: "Online exam builder, multiple-choice questions, and timed quizzes",
+  timetable: "Weekly teaching schedule, classroom allocations, and period hours",
+  reports: "Class-wide academic performance trends and grade distributions",
+  "linking-hub": "Parent linking validation, invitations, and school association",
+  "ai-tools": "AI question generator, essay marking assistant, and lesson planners",
+  resources: "Curriculum textbooks, media files, and supplementary teaching material",
+  documents: "Uploaded school files, templates, and syllabus documents",
+  messages: "Direct messaging with parents, colleagues, and school administrators",
+  notifications: "Institutional notices, submission alerts, and urgent reminders",
+  profile: "Personal biographical information, qualifications, and credentials",
+  subscription: "Teacher personal portal plan and premium features tier",
+  settings: "Password, multi-factor authentication, and notifications preferences",
+  support: "Help center, tutorials, and support ticket submissions",
+};
+
+const STUDENT_DESCRIPTIONS: Record<string, string> = {
+  dashboard: "Student overview with upcoming exams, GPA summary, and assignments",
+  "school-profile": "Institutional profile, leadership, and academic configuration of your connected school",
+  classes: "Enrolled class subjects, assigned teachers, and lesson topics",
+  assignments: "Assigned homework, due dates, project instructions, and submissions",
+  grades: "Assessment marks and continuous evaluation scores",
+  "offline-grades": "Archived paper exam scores and verified offline marks",
+  "final-results": "Termly report cards and end-of-term results",
+  transcript: "Official academic cumulative transcript and institutional records",
+  exams: "Online computer-based tests, timed exams, and practice quizzes",
+  attendance: "Personal attendance ledger, check-in history, and absence tracking",
+  documents: "Curriculum guides, school notices, and downloadable certificates",
+  messages: "Direct messages with teachers and classmates",
+  "linking-hub": "Connection status with parents and institutional school association",
+  notifications: "Exam schedules, grade publication alerts, and deadline notices",
+  profile: "Student identity profile, photo, enrollment code, and student card",
+  settings: "Security settings, active devices, and display preferences",
+  support: "Student help guide and customer support assistance",
+  subscription: "Student study access tier, quota limits, and AI tokens",
+  "ai-study": "AI study assistant for explanations, revision, and practice questions",
+  timetable: "Weekly class timetable and period schedule",
+};
+
+const PARENT_DESCRIPTIONS: Record<string, string> = {
+  dashboard: "Aggregated overview of linked children, school announcements, and fees",
+  children: "Linked children profiles, class cohorts, and linked status",
+  "school-profile": "Institutional profile, leadership, and contact details of your selected child's school",
+  classes: "Children's teachers, class schedule, and curriculum subjects",
+  assignments: "Homework status, submission deadlines, and teacher comments",
+  exams: "Exam scores and academic evaluations",
+  "offline-grades": "Manual paper exam reconciliations and verified scores",
+  "final-results": "Termly report cards and end-of-term results",
+  performance: "Multi-term progress charts, strengths, and area-of-focus insights",
+  attendance: "Real-time daily attendance tracking and absence notifications",
+  behavior: "Teacher remarks, conduct records, and behaviour notes",
+  messages: "Direct messages with teachers and the school",
+  subscription: "Parent portal plan, school tuition payments, and receipts",
+  resources: "Educational parenting guides, school documents, and handbooks",
+  "ai-insights": "AI learning summaries, progress alerts, and personalized tutoring tips",
+  events: "School events calendar and children's timetable",
+  profile: "Parent biographical contact details and verification credentials",
+  settings: "Account security, active device sessions, and notifications",
+  support: "Help desk, inquiry tickets, and parent assistance",
+};
+
 // TEACHER DASHBOARD PAGES
-export const TEACHER_PAGES_MANIFEST: RolePageManifestItem[] = [
-  { featureKey: "dashboard", label: "Dashboard", href: "/dashboard/teacher", section: "Primary", description: "Teacher home portal with attendance stats, recent activity, and timetable" },
-  { featureKey: "schoolProfile", label: "School Profile", href: "/dashboard/teacher/school-profile", section: "Primary", description: "Institutional profile, leadership, and grading system of the currently selected school" },
-  { featureKey: "students", label: "Students", href: "/dashboard/teacher/students", section: "Primary", description: "List of students enrolled across assigned classes and cohorts" },
-  { featureKey: "parents", label: "Parents", href: "/dashboard/teacher/parents", section: "Primary", description: "Parent directory with contact info and linkage status for enrolled students" },
-  { featureKey: "classes", label: "My Classes", href: "/dashboard/teacher/my-classes", section: "Primary", description: "Assigned class arms, subjects, and classroom roster controls" },
-
-  { featureKey: "subjects", label: "Subjects", href: "/dashboard/teacher/subjects", section: "Academic", description: "Assigned syllabus subjects, topics, and lesson plan outlines" },
-  { featureKey: "assignments", label: "Assignments", href: "/dashboard/teacher/assignments", section: "Academic", description: "Homework creation, student submissions, and grading ledger" },
-  { featureKey: "grades", label: "Grades", href: "/dashboard/teacher/grades", section: "Academic", description: "Continuous assessment scores, exam grades, and gradebook management" },
-  { featureKey: "offlineGrades", label: "Offline Grades", href: "/dashboard/teacher/offline-grades", section: "Academic", description: "Offline score entry and bulk CSV spreadsheet synchronization" },
-  { featureKey: "records", label: "Final Result", href: "/dashboard/teacher/records", section: "Academic", description: "Termly report cards, cumulative rankings, and remarks" },
-  { featureKey: "exams", label: "Exams & Quizzes", href: "/dashboard/teacher/exams&quizzes", section: "Academic", description: "Online exam builder, multiple-choice questions, and timed quizzes" },
-  { featureKey: "timetable", label: "Timetable", href: "/dashboard/teacher/timetable", section: "Academic", description: "Weekly teaching schedule, classroom allocations, and period hours" },
-  { featureKey: "reports", label: "Performance Reports", href: "/dashboard/teacher/reports", section: "Academic", description: "Class-wide academic performance trends and grade distributions" },
-
-  { featureKey: "linking", label: "Linking Hub", href: "/dashboard/teacher/linking", section: "Ecosystem", description: "Parent linking validation, invitations, and school association" },
-  { featureKey: "aiTools", label: "AI Tools", href: "/dashboard/teacher/ai-tools", section: "Ecosystem", description: "AI question generator, essay marking assistant, and lesson planners" },
-  { featureKey: "resources", label: "Resources", href: "/dashboard/teacher/resources", section: "Ecosystem", description: "Curriculum textbooks, media files, and supplementary teaching material" },
-  { featureKey: "documents", label: "Documents", href: "/dashboard/teacher/documents", section: "Ecosystem", description: "Uploaded school files, templates, and syllabus documents" },
-
-  { featureKey: "messages", label: "Messages", href: "/dashboard/teacher/messages", section: "Communication", description: "Direct messaging with parents, colleagues, and school administrators" },
-  { featureKey: "notifications", label: "Notifications", href: "/dashboard/teacher/notifications", section: "Communication", description: "Institutional notices, submission alerts, and urgent reminders" },
-
-  { featureKey: "profile", label: "My Profile", href: "/dashboard/teacher/profile", section: "Account", description: "Personal biographical information, qualifications, and credentials" },
-  { featureKey: "billing", label: "Subscription", href: "/dashboard/teacher/billing", section: "Account", description: "Teacher personal portal plan and premium features tier" },
-  { featureKey: "settings", label: "System Settings", href: "/dashboard/teacher/settings", section: "Account", description: "Password, multi-factor authentication, and notifications preferences" },
-  { featureKey: "support", label: "Help & Support", href: "/dashboard/teacher/support", section: "Account", description: "Help center, tutorials, and support ticket submissions" },
-];
+export const TEACHER_PAGES_MANIFEST: RolePageManifestItem[] = buildManifest(
+  TEACHER_DASHBOARD_SECTIONS,
+  TEACHER_DESCRIPTIONS
+);
 
 // STUDENT DASHBOARD PAGES
-export const STUDENT_PAGES_MANIFEST: RolePageManifestItem[] = [
-  { featureKey: "dashboard", label: "Dashboard", href: "/dashboard/student", section: "Learning", description: "Student overview with upcoming exams, GPA summary, and assignments" },
-  { featureKey: "schoolProfile", label: "School Profile", href: "/dashboard/student/school-profile", section: "Learning", description: "Institutional profile, leadership, and academic configuration of your connected school" },
-  { featureKey: "classes", label: "Classes", href: "/dashboard/student/my-classes", section: "Learning", description: "Enrolled class subjects, assigned teachers, and lesson topics" },
-  { featureKey: "assignments", label: "Assignments", href: "/dashboard/student/assignments", section: "Learning", description: "Assigned homework, due dates, project instructions, and submissions" },
-  { featureKey: "results", label: "Grades & Results", href: "/dashboard/student/grades", section: "Learning", description: "Assessment marks, continuous evaluation scores, and term report cards" },
-  { featureKey: "offlineGrades", label: "Offline Grades", href: "/dashboard/student/offline-grades", section: "Learning", description: "Archived paper exam scores and verified offline marks" },
-  { featureKey: "transcript", label: "Transcript", href: "/dashboard/student/transcript", section: "Learning", description: "Official academic cumulative transcript and institutional records" },
-  { featureKey: "exams", label: "Exams & Quizzes", href: "/dashboard/student/exams&quizzes", section: "Learning", description: "Online computer-based tests, timed exams, and practice quizzes" },
-  { featureKey: "attendance", label: "Attendance", href: "/dashboard/student/attendance", section: "Learning", description: "Personal attendance ledger, check-in history, and absence tracking" },
-  { featureKey: "documents", label: "Documents", href: "/dashboard/student/documents", section: "Learning", description: "Curriculum guides, school notices, and downloadable certificates" },
-
-  { featureKey: "linking", label: "Linking Hub", href: "/dashboard/student/linking", section: "Communication", description: "Connection status with parents and institutional school association" },
-  { featureKey: "notifications", label: "Notifications", href: "/dashboard/student/notifications", section: "Communication", description: "Exam schedules, grade publication alerts, and deadline notices" },
-
-  { featureKey: "profile", label: "Profile", href: "/dashboard/student/profile", section: "Account", description: "Student identity profile, photo, enrollment code, and student card" },
-  { featureKey: "billing", label: "Subscription", href: "/dashboard/student/billing", section: "Account", description: "Student study access tier, quota limits, and AI tokens" },
-  { featureKey: "settings", label: "Settings", href: "/dashboard/student/settings", section: "Account", description: "Security settings, active devices, and display preferences" },
-  { featureKey: "support", label: "Support", href: "/dashboard/student/support", section: "Account", description: "Student help guide and customer support assistance" },
-];
+export const STUDENT_PAGES_MANIFEST: RolePageManifestItem[] = buildManifest(
+  STUDENT_DASHBOARD_SECTIONS,
+  STUDENT_DESCRIPTIONS
+);
 
 // PARENT DASHBOARD PAGES
-export const PARENT_PAGES_MANIFEST: RolePageManifestItem[] = [
-  { featureKey: "dashboard", label: "Dashboard", href: "/dashboard/parent", section: "Children's Progress", description: "Aggregated overview of linked children, school announcements, and fees" },
-  { featureKey: "children", label: "My Children", href: "/dashboard/parent/my-children", section: "Children's Progress", description: "Linked children profiles, class cohorts, and linked status" },
-  { featureKey: "schoolProfile", label: "School Profile", href: "/dashboard/parent/school-profile", section: "Children's Progress", description: "Institutional profile, leadership, and contact details of your selected child's school" },
-  { featureKey: "classes", label: "Class", href: "/dashboard/parent/class", section: "Children's Progress", description: "Children's teachers, class schedule, and curriculum subjects" },
-  { featureKey: "assignments", label: "Assignments", href: "/dashboard/parent/assignments", section: "Children's Progress", description: "Homework status, submission deadlines, and teacher comments" },
-  { featureKey: "results", label: "Exams & Results", href: "/dashboard/parent/exams&results", section: "Children's Progress", description: "Termly report cards, exam scores, and academic evaluations" },
-  { featureKey: "offlineGrades", label: "Offline Results", href: "/dashboard/parent/offline-grades", section: "Children's Progress", description: "Manual paper exam reconciliations and verified scores" },
-  { featureKey: "performance", label: "Performance", href: "/dashboard/parent/performance", section: "Children's Progress", description: "Multi-term progress charts, strengths, and area-of-focus insights" },
-  { featureKey: "attendance", label: "Attendance", href: "/dashboard/parent/attendance", section: "Children's Progress", description: "Real-time daily attendance tracking and absence notifications" },
-
-  { featureKey: "billing", label: "Subscription & Fees", href: "/dashboard/parent/billing", section: "Financial", description: "Parent portal plan, school tuition payments, and receipts" },
-  { featureKey: "resources", label: "Resources", href: "/dashboard/parent/resources", section: "Financial", description: "Educational parenting guides, school documents, and handbooks" },
-  { featureKey: "aiInsights", label: "AI Insights", href: "/dashboard/parent/ai-insights", section: "Advanced", description: "AI learning summaries, progress alerts, and personalized tutoring tips" },
-
-  { featureKey: "profile", label: "Profile", href: "/dashboard/parent/profile", section: "Account", description: "Parent biographical contact details and verification credentials" },
-  { featureKey: "settings", label: "Settings", href: "/dashboard/parent/settings", section: "Account", description: "Account security, active device sessions, and notifications" },
-  { featureKey: "support", label: "Support", href: "/dashboard/parent/support", section: "Account", description: "Help desk, inquiry tickets, and parent assistance" },
-];
+export const PARENT_PAGES_MANIFEST: RolePageManifestItem[] = buildManifest(
+  PARENT_DASHBOARD_SECTIONS,
+  PARENT_DESCRIPTIONS
+);

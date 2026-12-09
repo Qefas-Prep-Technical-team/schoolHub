@@ -1,5 +1,7 @@
 "use client"
 
+import { PARENT_DASHBOARD_SECTIONS } from "@/lib/navigation/roleSections"
+
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
@@ -21,24 +23,10 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-    LayoutDashboard,
-    Users,
-    ClipboardList,
-    FileCheck2,
-    BarChart3,
-    CalendarDays,
-    MessageSquare,
     BellRing,
     WalletCards,
     UserCircle,
     Settings,
-    LifeBuoy,
-    BookMarked,
-    Brain,
-    CalendarClock,
-    Award,
-    School,
-    Building2,
     User2,
     ChevronUp,
     ChevronDown,
@@ -47,8 +35,6 @@ import {
     LogOut,
     Copy,
     LucideIcon,
-    CreditCard,
-    FileSpreadsheet
 } from "lucide-react";
 import { Box, Typography } from "@mui/material"
 import { cn } from "@/lib/utils"
@@ -67,36 +53,15 @@ interface ParentMenuItem {
 }
 
 // Complete parent menu items with feature keys and sections
-export const parentMenuItems: ParentMenuItem[] = [
-    // === CORE FEATURES ===
-    { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard/parent", featureKey: "dashboard", section: "core" },
-    { icon: Users, label: "My Children", href: "/dashboard/parent/my-children", featureKey: "children", section: "core" },
-    { icon: Building2, label: "School Profile", href: "/dashboard/parent/school-profile", featureKey: "schoolProfile", section: "core" },
-    { icon: School, label: "Class", href: "/dashboard/parent/class", featureKey: "classes" as ParentFeatureFlagKey, section: "core" },
-    { icon: ClipboardList, label: "Assignments", href: "/dashboard/parent/assignments", featureKey: "assignments", section: "core" },
-    { icon: FileCheck2, label: "Exams & Results", href: "/dashboard/parent/exams&results", featureKey: "results", section: "core" },
-    { icon: FileSpreadsheet, label: "Offline Results", href: "/dashboard/parent/offline-grades", featureKey: "offlineGrades", section: "core" },
-    { icon: School, label: "Final Results", href: "/dashboard/parent/result/termly", featureKey: "results", section: "core" },
-    { icon: BarChart3, label: "Performance", href: "/dashboard/parent/performance", featureKey: "performance", section: "core" },
-    { icon: CalendarDays, label: "Attendance", href: "/dashboard/parent/attendance", featureKey: "attendance", section: "core" },
-
-    // === MONITORING & COMMUNICATION ===
-    { icon: Award, label: "Behavior & Remarks", href: "/dashboard/parent/behavior", featureKey: "behavior", section: "monitoring" },
-    { icon: MessageSquare, label: "Messages", href: "/dashboard/parent/messages", featureKey: "messages", section: "monitoring" },
-
-    // === FINANCIAL & RESOURCES ===
-    { icon: CreditCard, label: "Subscription", href: "/dashboard/parent/billing", featureKey: "billing", section: "financial" },
-    { icon: BookMarked, label: "Resources", href: "/dashboard/parent/resources", featureKey: "resources", section: "financial" },
-
-    // === ADVANCED TOOLS ===
-    { icon: Brain, label: "AI Insights", href: "/dashboard/parent/ai-insights", featureKey: "aiInsights", section: "advanced" },
-    { icon: CalendarClock, label: "Events & Timetable", href: "/dashboard/parent/events", featureKey: "events", section: "advanced" },
-
-    // === PROFILE & SETTINGS ===
-    { icon: UserCircle, label: "Profile", href: "/dashboard/parent/profile", featureKey: "profile", section: "profile" },
-    { icon: Settings, label: "Settings", href: "/dashboard/parent/settings", featureKey: "settings", section: "profile" },
-    { icon: LifeBuoy, label: "Support", href: "/dashboard/parent/support", featureKey: "support", section: "profile" },
-];
+// Built from the shared role sections (lib/navigation/roleSections.ts) so the sidebar,
+// the console page manifests and the tutorials library stay in sync.
+export const parentMenuItems: ParentMenuItem[] = PARENT_DASHBOARD_SECTIONS.map((section) => ({
+    icon: section.icon,
+    label: section.label,
+    href: section.href,
+    featureKey: section.featureKey as ParentFeatureFlagKey,
+    section: section.groupKey,
+}));
 
 // Section titles
 const PARENT_SECTION_TITLES = {

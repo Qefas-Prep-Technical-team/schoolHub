@@ -275,7 +275,7 @@ export default function RolePagesControlContent({
 
           return (
             <div
-              key={page.featureKey}
+              key={page.href}
               className={cn(
                 "p-6 rounded-[2rem] border transition-all duration-300 flex flex-col justify-between group relative overflow-hidden",
                 visible

@@ -1,5 +1,7 @@
 "use client"
 
+import { STUDENT_DASHBOARD_SECTIONS } from "@/lib/navigation/roleSections"
+
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
@@ -19,29 +21,10 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-    LayoutDashboard,
-    BookOpenCheck,
-    ClipboardList,
     BarChart3,
-    CalendarDays,
-    MessageCircle,
-    BellRing,
-    UserCircle,
-    Settings,
-    LifeBuoy,
-    FileCheck2,
     BookMarked,
     WalletCards,
-    Brain,
-    CalendarClock,
-    School,
-    Building2,
     LucideIcon,
-    FileText,
-    Link2,
-    CreditCard,
-    FileSpreadsheet,
-    GraduationCap
 } from "lucide-react";
 import { Box, Typography } from "@mui/material"
 import { cn } from "@/lib/utils"
@@ -50,7 +33,15 @@ import { STUDENT_FEATURE_FLAGS, StudentFeatureFlagKey } from "./studentFeatureFl
 import { useGlobalFeatures } from "@/lib/api/hooks/useGlobalFeatures"
 import { linkService } from "@/lib/api/services/linkService"
 import { toast } from "react-toastify"
-import { Copy, User2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, LogOut } from "lucide-react"
+import {
+    Copy,
+    User2,
+    ChevronUp,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    LogOut,
+} from "lucide-react";
 import { useEffect, useMemo } from "react"
 
 // Define the menu item type
@@ -63,36 +54,15 @@ interface StudentMenuItem {
 }
 
 // Complete student menu items with feature keys and sections
-export const studentMenuItems: StudentMenuItem[] = [
-    // === CORE FEATURES ===
-    { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard/student", featureKey: "dashboard", section: "core" },
-    { icon: Building2, label: "School Profile", href: "/dashboard/student/school-profile", featureKey: "schoolProfile", section: "core" },
-    { icon: BookOpenCheck, label: "Classes", href: "/dashboard/student/my-classes", featureKey: "classes", section: "core" },
-    { icon: ClipboardList, label: "Assignments", href: "/dashboard/student/assignments", featureKey: "assignments", section: "core" },
-    { icon: BarChart3, label: "Grades", href: "/dashboard/student/grades", featureKey: "results", section: "core" },
-    { icon: FileSpreadsheet, label: "Offline Grades", href: "/dashboard/student/offline-grades", featureKey: "offlineGrades", section: "core" },
-    { icon: School, label: "Final Results", href: "/dashboard/student/result/termly", featureKey: "results", section: "core" },
-    { icon: GraduationCap, label: "Transcript", href: "/dashboard/student/transcript", featureKey: "transcript", section: "core" },
-    { icon: FileCheck2, label: "Exams/Quizzes", href: "/dashboard/student/exams&quizzes", featureKey: "exams", section: "core" },
-    { icon: CalendarDays, label: "Attendance", href: "/dashboard/student/attendance", featureKey: "attendance", section: "core" },
-    { icon: FileText, label: "Documents", href: "/dashboard/student/documents", featureKey: "documents", section: "core" },
-
-
-    // === COMMUNICATION ===
-    { icon: MessageCircle, label: "Messages", href: "/student/messages", featureKey: "messages", section: "communication" },
-    { icon: Link2, label: "Linking Hub", href: "/dashboard/student/linking", featureKey: "linking", section: "communication" },
-    { icon: BellRing, label: "Notifications", href: "/dashboard/student/notifications", featureKey: "notifications", section: "communication" },
-
-    // === PROFILE & SETTINGS ===
-    { icon: UserCircle, label: "Profile", href: "/dashboard/student/profile", featureKey: "profile", section: "profile" },
-    { icon: Settings, label: "Settings", href: "/dashboard/student/settings", featureKey: "settings", section: "profile" },
-    { icon: LifeBuoy, label: "Support", href: "/dashboard/student/support", featureKey: "support", section: "profile" },
-
-    // === OPTIONAL/ADVANCED FEATURES ===
-    { icon: CreditCard, label: "Subscription", href: "/dashboard/student/billing", featureKey: "billing", section: "profile" },
-    { icon: Brain, label: "AI Study Assistant", href: "/student/ai-study", featureKey: "aiStudy", section: "advanced" },
-    { icon: CalendarClock, label: "Timetable", href: "/student/timetable", featureKey: "timetable", section: "advanced" },
-];
+// Built from the shared role sections (lib/navigation/roleSections.ts) so the sidebar,
+// the console page manifests and the tutorials library stay in sync.
+export const studentMenuItems: StudentMenuItem[] = STUDENT_DASHBOARD_SECTIONS.map((section) => ({
+    icon: section.icon,
+    label: section.label,
+    href: section.href,
+    featureKey: section.featureKey as StudentFeatureFlagKey,
+    section: section.groupKey,
+}));
 
 // Section titles
 const STUDENT_SECTION_TITLES = {
