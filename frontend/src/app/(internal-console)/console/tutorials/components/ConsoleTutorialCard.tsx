@@ -17,7 +17,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { getTutorialSlug, type TutorialItem } from "@/lib/tutorials/tutorialData";
+import {
+  formatDuration,
+  getTutorialSection,
+  getTutorialSlug,
+  resolveTutorialThumbnail,
+  type TutorialItem,
+} from "@/lib/tutorials/tutorialData";
 import { getConsoleRoleBadge } from "./tutorialEditorUtils";
 
 interface ConsoleTutorialCardProps {
@@ -50,7 +56,8 @@ export default function ConsoleTutorialCard({
       {/* 16:9 Media Banner */}
       <div className="relative aspect-video bg-slate-950 overflow-hidden">
         <Image
-          src={item.thumbnail || "/image/backgroundSchool.jpg"}
+          src={resolveTutorialThumbnail(item)}
+          unoptimized
           alt={item.title}
           fill
           className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-85"
@@ -85,7 +92,7 @@ export default function ConsoleTutorialCard({
         <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white text-[11px] font-semibold">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950/70 backdrop-blur-md">
             <Clock size={11} />
-            {item.duration}
+            {formatDuration(item.durationSec) ?? "--:--"}
           </span>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 backdrop-blur-md">
             <ListChecks size={11} />
@@ -98,7 +105,11 @@ export default function ConsoleTutorialCard({
       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-semibold flex-wrap">
-            <span>{item.category}</span>
+            <span>{getTutorialSection(item)?.label ?? item.sectionKey}</span>
+            <span>•</span>
+            <span className={item.isPublished ? "text-emerald-600 dark:text-emerald-400" : ""}>
+              {item.isPublished ? "Published" : "Draft"}
+            </span>
             <span>•</span>
             <span>{item.difficulty}</span>
             {item.richTextGuide && (

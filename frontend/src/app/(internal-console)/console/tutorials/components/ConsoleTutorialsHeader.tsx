@@ -13,13 +13,17 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import type { TutorialItem, UserRoleCategory } from "@/lib/tutorials/tutorialData";
+import type { TutorialItem } from "@/lib/tutorials/tutorialData";
+import type { DashboardRole } from "@/lib/navigation/roleSections";
+
+/** A role's Sections view, or the flat library of every tutorial. */
+export type ConsoleTutorialsView = DashboardRole | "LIBRARY";
 
 interface ConsoleTutorialsHeaderProps {
   tutorials: TutorialItem[];
   isEditing: boolean;
-  selectedRole: UserRoleCategory;
-  onSelectRole: (role: UserRoleCategory) => void;
+  view: ConsoleTutorialsView;
+  onSelectView: (view: ConsoleTutorialsView) => void;
   onStartCreate: () => void;
   onExitEditor: () => void;
 }
@@ -27,23 +31,27 @@ interface ConsoleTutorialsHeaderProps {
 export default function ConsoleTutorialsHeader({
   tutorials,
   isEditing,
-  selectedRole,
-  onSelectRole,
+  view,
+  onSelectView,
   onStartCreate,
   onExitEditor,
 }: ConsoleTutorialsHeaderProps) {
+  const forRole = (role: DashboardRole) => tutorials.filter((t) => t.role === role || t.role === "ALL");
+  const liveCount = (items: TutorialItem[]) => items.filter((t) => t.isPublished).length;
   const stats: {
-    role: UserRoleCategory;
+    role: ConsoleTutorialsView;
     label: string;
     count: number;
+    live: number;
     icon: typeof Layers;
     accent: string;
     activeRing: string;
   }[] = [
     {
-      role: "ALL",
-      label: "Total Published",
+      role: "LIBRARY",
+      label: "All tutorials",
       count: tutorials.length,
+      live: liveCount(tutorials),
       icon: Layers,
       accent: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15",
       activeRing: "ring-2 ring-indigo-500/40 border-indigo-400 dark:border-indigo-500/60",
@@ -51,7 +59,8 @@ export default function ConsoleTutorialsHeader({
     {
       role: "ADMIN",
       label: "School Admins",
-      count: tutorials.filter((t) => t.role === "ADMIN").length,
+      count: forRole("ADMIN").length,
+      live: liveCount(forRole("ADMIN")),
       icon: Building2,
       accent: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/15",
       activeRing: "ring-2 ring-blue-500/40 border-blue-400 dark:border-blue-500/60",
@@ -59,7 +68,8 @@ export default function ConsoleTutorialsHeader({
     {
       role: "TEACHER",
       label: "Teachers",
-      count: tutorials.filter((t) => t.role === "TEACHER").length,
+      count: forRole("TEACHER").length,
+      live: liveCount(forRole("TEACHER")),
       icon: BookOpen,
       accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15",
       activeRing: "ring-2 ring-emerald-500/40 border-emerald-400 dark:border-emerald-500/60",
@@ -67,7 +77,8 @@ export default function ConsoleTutorialsHeader({
     {
       role: "STUDENT",
       label: "Students",
-      count: tutorials.filter((t) => t.role === "STUDENT").length,
+      count: forRole("STUDENT").length,
+      live: liveCount(forRole("STUDENT")),
       icon: GraduationCap,
       accent: "text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/15",
       activeRing: "ring-2 ring-rose-500/40 border-rose-400 dark:border-rose-500/60",
@@ -75,7 +86,8 @@ export default function ConsoleTutorialsHeader({
     {
       role: "PARENT",
       label: "Parents",
-      count: tutorials.filter((t) => t.role === "PARENT").length,
+      count: forRole("PARENT").length,
+      live: liveCount(forRole("PARENT")),
       icon: Users,
       accent: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/15",
       activeRing: "ring-2 ring-amber-500/40 border-amber-400 dark:border-amber-500/60",
@@ -131,23 +143,23 @@ export default function ConsoleTutorialsHeader({
               className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
             >
               <ArrowLeft size={15} />
-              <span>Back to Library</span>
+              <span>Back to Sections</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Interactive Role Stat Cards (only shown in Directory mode) */}
+      {/* Role tabs (Sections view per role) and the flat library; hidden while editing */}
       {!isEditing && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {stats.map((stat, idx) => {
             const Icon = stat.icon;
-            const isActive = selectedRole === stat.role;
+            const isActive = view === stat.role;
             return (
               <button
                 key={stat.role}
                 type="button"
-                onClick={() => onSelectRole(stat.role)}
+                onClick={() => onSelectView(stat.role)}
                 className={`text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                   isActive
                     ? stat.activeRing
@@ -160,6 +172,9 @@ export default function ConsoleTutorialsHeader({
                   </p>
                   <p className="text-2xl font-black text-slate-900 dark:text-white mt-0.5 leading-none">
                     {stat.count}
+                  </p>
+                  <p className="text-[10px] font-semibold text-slate-400 mt-1">
+                    {stat.live} live · {stat.count - stat.live} draft
                   </p>
                 </div>
                 <div

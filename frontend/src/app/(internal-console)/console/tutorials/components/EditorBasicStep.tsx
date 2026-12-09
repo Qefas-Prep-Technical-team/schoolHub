@@ -1,8 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { FileText, Globe, Sparkles } from "lucide-react";
 import { generateTutorialSlug, type TutorialItem } from "@/lib/tutorials/tutorialData";
+import {
+  ROLE_SECTIONS,
+  getAllRoleSections,
+  groupRoleSections,
+  isDashboardRole,
+} from "@/lib/navigation/roleSections";
 
 interface EditorBasicStepProps {
   title: string;
@@ -11,10 +17,8 @@ interface EditorBasicStepProps {
   onSummaryChange: (val: string) => void;
   role: TutorialItem["role"];
   onRoleChange: (val: TutorialItem["role"]) => void;
-  category: TutorialItem["category"];
-  onCategoryChange: (val: TutorialItem["category"]) => void;
-  duration: string;
-  onDurationChange: (val: string) => void;
+  sectionKey: string;
+  onSectionKeyChange: (val: string) => void;
   difficulty: TutorialItem["difficulty"];
   onDifficultyChange: (val: TutorialItem["difficulty"]) => void;
   featured: boolean;
@@ -28,16 +32,31 @@ export default function EditorBasicStep({
   onSummaryChange,
   role,
   onRoleChange,
-  category,
-  onCategoryChange,
-  duration,
-  onDurationChange,
+  sectionKey,
+  onSectionKeyChange,
   difficulty,
   onDifficultyChange,
   featured,
   onFeaturedChange,
 }: EditorBasicStepProps) {
   const previewSlug = title.trim() ? generateTutorialSlug(title) : "your-tutorial-slug";
+
+  // Sections come from the dashboard sidebars; role ALL can use any role's section.
+  const sectionGroups = useMemo(
+    () =>
+      isDashboardRole(role)
+        ? groupRoleSections(ROLE_SECTIONS[role])
+        : [{ groupKey: "all", group: "Sections across all dashboards", sections: getAllRoleSections() }],
+    [role]
+  );
+
+  const handleRoleChange = (next: TutorialItem["role"]) => {
+    onRoleChange(next);
+    const stillValid = isDashboardRole(next)
+      ? ROLE_SECTIONS[next].some((section) => section.key === sectionKey)
+      : true;
+    if (!stillValid) onSectionKeyChange("introduction");
+  };
 
   return (
     <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-6">
@@ -93,7 +112,7 @@ export default function EditorBasicStep({
           </label>
           <select
             value={role}
-            onChange={(e) => onRoleChange(e.target.value as TutorialItem["role"])}
+            onChange={(e) => handleRoleChange(e.target.value as TutorialItem["role"])}
             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="ALL">All Roles (Everyone)</option>
@@ -106,33 +125,26 @@ export default function EditorBasicStep({
 
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Topic Category *
+            Dashboard Section *
           </label>
           <select
-            value={category}
-            onChange={(e) => onCategoryChange(e.target.value as TutorialItem["category"])}
+            value={sectionKey}
+            onChange={(e) => onSectionKeyChange(e.target.value)}
             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
-            <option value="Setup">Setup</option>
-            <option value="Academics">Academics</option>
-            <option value="Assessments">Assessments</option>
-            <option value="Billing">Billing</option>
-            <option value="Communication">Communication</option>
-            <option value="General">General</option>
+            {sectionGroups.map((group) => (
+              <optgroup key={group.groupKey} label={group.group}>
+                {group.sections.map((section) => (
+                  <option key={section.key} value={section.key}>
+                    {section.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Duration (mm:ss)
-          </label>
-          <input
-            type="text"
-            value={duration}
-            onChange={(e) => onDurationChange(e.target.value)}
-            placeholder="e.g. 5:20"
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Matches the sidebar link this video explains. The public library groups videos by section.
+          </p>
         </div>
 
         <div className="space-y-1.5">

@@ -12,7 +12,11 @@ import {
 } from "lucide-react";
 import VideoPlayer from "@/components/ui/VideoPlayer";
 import LaTeXRenderer from "@/components/ui/LaTeXRenderer";
-import { getTutorialSlug, type TutorialItem } from "@/lib/tutorials/tutorialData";
+import {
+  getTutorialSlug,
+  resolveTutorialThumbnail,
+  type TutorialItem,
+} from "@/lib/tutorials/tutorialData";
 import { getConsoleRoleBadge } from "./tutorialEditorUtils";
 
 interface TutorialPreviewModalProps {
@@ -69,7 +73,7 @@ export function TutorialPreviewModal({
             <VideoPlayer
               videoUrl={tutorial.videoUrl}
               title={tutorial.title}
-              poster={tutorial.thumbnail}
+              poster={resolveTutorialThumbnail(tutorial)}
               variant="cinema"
             />
           </div>

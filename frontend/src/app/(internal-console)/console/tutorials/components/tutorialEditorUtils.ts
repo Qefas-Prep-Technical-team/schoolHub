@@ -1,12 +1,4 @@
-export const THUMBNAIL_PRESETS = [
-  "/image/backgroundSchool.jpg",
-  "/image/backgroundSchool2.jpg",
-  "/image/Student Management.png",
-  "/image/Automated Reporting.png",
-  "/image/Attendance Tracking.png",
-  "/image/attendanceTracking.jpg",
-  "/image/videoThumbnail.jpg",
-] as const;
+import type { TutorialStep } from "@/lib/tutorials/tutorialData";
 
 export const DEFAULT_LATEX_TEMPLATE = `# Module Walkthrough Guide
 
@@ -46,72 +38,39 @@ export function getConsoleRoleBadge(role: string): string {
   }
 }
 
-/**
- * Captures a frame from an HTML5 video URL and returns a JPEG data URL.
- */
-export function captureVideoFrame(
-  videoUrl: string,
-  seekTime = 1.5
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement("video");
-    video.crossOrigin = "anonymous";
-    video.src = videoUrl;
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "auto";
+type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
-    let resolved = false;
-
-    const cleanup = () => {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
+/** Parses the Steps JSON editor input into tutorial steps. */
+export function parseStepsJson(raw: string): ParseResult<TutorialStep[]> {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return { ok: false, error: "Expected a JSON array" };
+    return {
+      ok: true,
+      value: parsed.map((entry, idx) => {
+        const obj = (entry ?? {}) as Record<string, unknown>;
+        return {
+          title: String(obj.title || `Step ${idx + 1}`),
+          description: String(obj.description || ""),
+          tips: obj.tips ? String(obj.tips) : undefined,
+        };
+      }),
     };
-
-    video.onloadedmetadata = () => {
-      const targetTime = Math.min(seekTime, (video.duration || 5) * 0.5);
-      video.currentTime = targetTime;
-    };
-
-    video.onseeked = () => {
-      if (resolved) return;
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth || 1280;
-        canvas.height = video.videoHeight || 720;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          cleanup();
-          reject(new Error("Canvas context initialization failed"));
-          return;
-        }
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-        resolved = true;
-        cleanup();
-        resolve(dataUrl);
-      } catch (err) {
-        cleanup();
-        reject(err);
-      }
-    };
-
-    video.onerror = () => {
-      if (!resolved) {
-        resolved = true;
-        cleanup();
-        reject(new Error("Unable to decode video frame"));
-      }
-    };
-
-    setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        cleanup();
-        reject(new Error("Video frame seek timeout"));
-      }
-    }, 6000);
-  });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Fix JSON syntax" };
+  }
 }
 
+/** Parses the Takeaways JSON editor input into a list of strings. */
+export function parseTakeawaysJson(raw: string): ParseResult<string[]> {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return { ok: false, error: "Expected a JSON array" };
+    return {
+      ok: true,
+      value: parsed.map((item) => (typeof item === "string" ? item : JSON.stringify(item))),
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Fix JSON syntax" };
+  }
+}

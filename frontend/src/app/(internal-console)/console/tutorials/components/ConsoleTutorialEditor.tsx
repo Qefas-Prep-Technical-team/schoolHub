@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,19 +8,23 @@ import {
   ListOrdered,
   Loader2,
   Save,
+  Send,
   Sigma,
   Video,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
-  generateTutorialSlug,
+  discardTutorialUploads,
+  type TutorialInput,
   type TutorialItem,
   type TutorialStep,
+  type UserRoleCategory,
 } from "@/lib/tutorials/tutorialData";
 import EditorBasicStep from "./EditorBasicStep";
-import EditorMediaStep from "./EditorMediaStep";
+import EditorMediaStep, { type TutorialMediaValue } from "./EditorMediaStep";
 import EditorGuideStep from "./EditorGuideStep";
 import EditorChecklistStep from "./EditorChecklistStep";
+import { parseStepsJson, parseTakeawaysJson } from "./tutorialEditorUtils";
 
 type EditorTabId = "basic" | "media" | "guide" | "checklist";
 
@@ -33,13 +37,19 @@ const EDITOR_TABS: { id: EditorTabId; label: string; icon: typeof FileText }[] =
 
 interface ConsoleTutorialEditorProps {
   initialTutorial: TutorialItem | null;
+  /** Pre-filled when the editor is opened from a section row. */
+  defaultRole?: UserRoleCategory;
+  defaultSectionKey?: string;
   isSaving: boolean;
   onCancel: () => void;
-  onSave: (payload: TutorialItem) => Promise<void>;
+  /** Resolves true when the tutorial was saved. */
+  onSave: (input: TutorialInput) => Promise<boolean>;
 }
 
 export default function ConsoleTutorialEditor({
   initialTutorial,
+  defaultRole,
+  defaultSectionKey,
   isSaving,
   onCancel,
   onSave,
@@ -48,24 +58,22 @@ export default function ConsoleTutorialEditor({
 
   const [title, setTitle] = useState(initialTutorial?.title ?? "");
   const [summary, setSummary] = useState(initialTutorial?.summary ?? "");
-  const [role, setRole] = useState<TutorialItem["role"]>(
-    initialTutorial?.role ?? "ADMIN"
+  const [role, setRole] = useState<UserRoleCategory>(initialTutorial?.role ?? defaultRole ?? "ADMIN");
+  const [sectionKey, setSectionKey] = useState(
+    initialTutorial?.sectionKey ?? defaultSectionKey ?? "introduction"
   );
-  const [category, setCategory] = useState<TutorialItem["category"]>(
-    initialTutorial?.category ?? "Setup"
-  );
-  const [duration, setDuration] = useState(initialTutorial?.duration ?? "5:00");
   const [difficulty, setDifficulty] = useState<TutorialItem["difficulty"]>(
     initialTutorial?.difficulty ?? "Beginner"
   );
   const [featured, setFeatured] = useState(Boolean(initialTutorial?.featured));
-  const [videoUrl, setVideoUrl] = useState(initialTutorial?.videoUrl ?? "");
-  const [thumbnail, setThumbnail] = useState(
-    initialTutorial?.thumbnail ?? "/image/backgroundSchool.jpg"
-  );
-  const [extractedThumbnails, setExtractedThumbnails] = useState<string[]>(
-    initialTutorial?.thumbnail ? [initialTutorial.thumbnail] : []
-  );
+  const [media, setMedia] = useState<TutorialMediaValue>({
+    videoUrl: initialTutorial?.videoUrl ?? "",
+    videoKey: initialTutorial?.videoKey ?? null,
+    thumbnailUrl: initialTutorial?.thumbnailUrl ?? null,
+    thumbnailKey: initialTutorial?.thumbnailKey ?? null,
+    durationSec: initialTutorial?.durationSec ?? null,
+  });
+  const [mediaBusy, setMediaBusy] = useState(false);
   const [richText, setRichText] = useState(initialTutorial?.richTextGuide ?? "");
 
   const [steps, setSteps] = useState<TutorialStep[]>(
@@ -86,50 +94,57 @@ export default function ConsoleTutorialEditor({
   const [takeawaysJsonRaw, setTakeawaysJsonRaw] = useState("");
   const [takeawaysJsonError, setTakeawaysJsonError] = useState<string | null>(null);
 
+  // Files uploaded while this editor is open; unused ones are deleted on save or cancel.
+  const sessionKeys = useRef<Set<string>>(new Set());
+  const handleKeyUploaded = useCallback((key: string) => {
+    sessionKeys.current.add(key);
+  }, []);
+  const handleMediaChange = useCallback(
+    (patch: Partial<TutorialMediaValue>) => setMedia((prev) => ({ ...prev, ...patch })),
+    []
+  );
+
   const activeIndex = EDITOR_TABS.findIndex((t) => t.id === activeTab);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const discardUnused = (keep: Array<string | null>) => {
+    const unused = Array.from(sessionKeys.current).filter((key) => !keep.includes(key));
+    sessionKeys.current = new Set();
+    void discardTutorialUploads(unused);
+  };
+
+  const handleCancel = () => {
+    if (mediaBusy && !window.confirm("An upload is still running. Cancel it and close the editor?")) return;
+    discardUnused([]);
+    onCancel();
+  };
+
+  const submit = async (isPublished: boolean) => {
+    if (mediaBusy) {
+      toast.warning("Wait for the upload to finish before saving");
+      setActiveTab("media");
+      return;
+    }
 
     let finalSteps = steps;
     if (stepsInputMode === "json") {
-      try {
-        const parsed: unknown = JSON.parse(stepsJsonRaw);
-        if (Array.isArray(parsed)) {
-          finalSteps = parsed.map((entry, idx) => {
-            const obj = (entry ?? {}) as Record<string, unknown>;
-            return {
-              title: String(obj.title || `Step ${idx + 1}`),
-              description: String(obj.description || ""),
-              tips: obj.tips ? String(obj.tips) : undefined,
-            };
-          });
-        }
-      } catch (err) {
-        toast.error(
-          `Invalid steps JSON: ${err instanceof Error ? err.message : "Fix JSON syntax"}`
-        );
+      const parsed = parseStepsJson(stepsJsonRaw);
+      if (!parsed.ok) {
+        toast.error(`Invalid steps JSON: ${parsed.error}`);
         setActiveTab("checklist");
         return;
       }
+      finalSteps = parsed.value;
     }
 
     let finalTakeaways = takeaways;
     if (takeawaysInputMode === "json") {
-      try {
-        const parsed: unknown = JSON.parse(takeawaysJsonRaw);
-        if (Array.isArray(parsed)) {
-          finalTakeaways = parsed.map((item) =>
-            typeof item === "string" ? item : JSON.stringify(item)
-          );
-        }
-      } catch (err) {
-        toast.error(
-          `Invalid takeaways JSON: ${err instanceof Error ? err.message : "Fix JSON syntax"}`
-        );
+      const parsed = parseTakeawaysJson(takeawaysJsonRaw);
+      if (!parsed.ok) {
+        toast.error(`Invalid takeaways JSON: ${parsed.error}`);
         setActiveTab("checklist");
         return;
       }
+      finalTakeaways = parsed.value;
     }
 
     if (!title.trim()) {
@@ -142,36 +157,67 @@ export default function ConsoleTutorialEditor({
       setActiveTab("basic");
       return;
     }
-    if (!videoUrl.trim()) {
-      toast.error("Please enter a video URL or upload a video file");
+    if (!media.videoUrl.trim() || /^(blob|data):/i.test(media.videoUrl)) {
+      toast.error("Upload a video file or paste a YouTube / video link");
       setActiveTab("media");
       return;
     }
 
-    const slug = generateTutorialSlug(title.trim());
-    const payload: TutorialItem = {
-      id: initialTutorial?.id || slug,
-      slug,
+    const input: TutorialInput = {
       title: title.trim(),
       summary: summary.trim(),
       role,
-      category,
-      duration: duration.trim() || "5:00",
+      sectionKey,
       difficulty,
       featured,
-      videoUrl: videoUrl.trim(),
-      thumbnail: thumbnail.trim() || "/image/backgroundSchool.jpg",
-      steps: finalSteps.filter((s) => s.title.trim() && s.description.trim()),
-      keyTakeaways: finalTakeaways.filter((k) => k.trim()),
-      richTextGuide: richText.trim(),
+      videoUrl: media.videoUrl.trim(),
+      videoKey: media.videoKey,
+      thumbnailUrl: media.thumbnailUrl,
+      thumbnailKey: media.thumbnailKey,
+      durationSec: media.durationSec,
+      steps: finalSteps
+        .map((s) => ({ ...s, title: s.title.trim(), description: s.description.trim() }))
+        .filter((s) => s.title && s.description),
+      keyTakeaways: finalTakeaways.map((k) => k.trim()).filter(Boolean),
+      faqs: initialTutorial?.faqs ?? null,
+      richTextGuide: richText.trim() || null,
+      isPublished,
     };
 
-    await onSave(payload);
+    const saved = await onSave(input);
+    if (saved) discardUnused([media.videoKey, media.thumbnailKey]);
   };
 
+  const wasPublished = Boolean(initialTutorial?.isPublished);
+  const disabled = isSaving || mediaBusy;
+
+  const actionButtons = (
+    <>
+      <button
+        type="button"
+        onClick={() => submit(false)}
+        disabled={disabled}
+        title={mediaBusy ? "Wait for the upload to finish" : undefined}
+        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+      >
+        <Save size={14} />
+        <span>{wasPublished ? "Unpublish & save draft" : "Save as draft"}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => submit(true)}
+        disabled={disabled}
+        title={mediaBusy ? "Wait for the upload to finish" : undefined}
+        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+      >
+        {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+        <span>{isSaving ? "Saving..." : wasPublished ? "Save & keep published" : "Publish"}</span>
+      </button>
+    </>
+  );
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 animate-in fade-in duration-200">
-      {/* Guided Stepper Bar */}
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-6 animate-in fade-in duration-200">
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
           {EDITOR_TABS.map((tab) => {
@@ -195,35 +241,35 @@ export default function ConsoleTutorialEditor({
           })}
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 flex-wrap">
           <button
             type="button"
-            onClick={onCancel}
+            onClick={handleCancel}
             className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition-all disabled:opacity-75 cursor-pointer"
-          >
-            {isSaving ? (
-              <>
-                <Loader2 size={14} className="animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : (
-              <>
-                <Save size={14} />
-                <span>{initialTutorial ? "Save Changes" : "Publish Tutorial"}</span>
-              </>
-            )}
-          </button>
+          {actionButtons}
         </div>
       </div>
 
-      {/* Active Section Panel */}
+      {mediaBusy && (
+        <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-xl px-4 py-2.5">
+          An upload is running. Saving is disabled until it finishes or you cancel it.
+        </p>
+      )}
+
+      {/* The media step stays mounted so an upload keeps running while other tabs are open. */}
+      <div className={activeTab === "media" ? "" : "hidden"}>
+        <EditorMediaStep
+          title={title}
+          value={media}
+          onChange={handleMediaChange}
+          onKeyUploaded={handleKeyUploaded}
+          onBusyChange={setMediaBusy}
+        />
+      </div>
+
       {activeTab === "basic" && (
         <EditorBasicStep
           title={title}
@@ -232,10 +278,8 @@ export default function ConsoleTutorialEditor({
           onSummaryChange={setSummary}
           role={role}
           onRoleChange={setRole}
-          category={category}
-          onCategoryChange={setCategory}
-          duration={duration}
-          onDurationChange={setDuration}
+          sectionKey={sectionKey}
+          onSectionKeyChange={setSectionKey}
           difficulty={difficulty}
           onDifficultyChange={setDifficulty}
           featured={featured}
@@ -243,21 +287,7 @@ export default function ConsoleTutorialEditor({
         />
       )}
 
-      {activeTab === "media" && (
-        <EditorMediaStep
-          title={title}
-          videoUrl={videoUrl}
-          onVideoUrlChange={setVideoUrl}
-          thumbnail={thumbnail}
-          onThumbnailChange={setThumbnail}
-          extractedThumbnails={extractedThumbnails}
-          onExtractedThumbnailsChange={setExtractedThumbnails}
-        />
-      )}
-
-      {activeTab === "guide" && (
-        <EditorGuideStep richText={richText} onRichTextChange={setRichText} />
-      )}
+      {activeTab === "guide" && <EditorGuideStep richText={richText} onRichTextChange={setRichText} />}
 
       {activeTab === "checklist" && (
         <EditorChecklistStep
@@ -280,8 +310,7 @@ export default function ConsoleTutorialEditor({
         />
       )}
 
-      {/* Bottom Step Navigation Footer */}
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex items-center justify-between gap-2 pt-2 flex-wrap">
         <button
           type="button"
           disabled={activeIndex === 0}
@@ -289,7 +318,7 @@ export default function ConsoleTutorialEditor({
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           <ChevronLeft size={15} />
-          <span>Previous Section</span>
+          <span>Previous</span>
         </button>
 
         {activeIndex < EDITOR_TABS.length - 1 ? (
@@ -302,26 +331,9 @@ export default function ConsoleTutorialEditor({
             <ChevronRight size={15} />
           </button>
         ) : (
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/25 disabled:opacity-75 cursor-pointer"
-          >
-            {isSaving ? (
-              <>
-                <Loader2 size={15} className="animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : (
-              <>
-                <Save size={15} />
-                <span>{initialTutorial ? "Update & Publish" : "Save & Publish"}</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">{actionButtons}</div>
         )}
       </div>
     </form>
   );
 }
-
