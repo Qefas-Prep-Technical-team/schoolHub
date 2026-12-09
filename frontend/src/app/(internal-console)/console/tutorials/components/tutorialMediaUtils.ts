@@ -29,10 +29,10 @@ function loadVideo(src: string, crossOrigin: boolean): Promise<HTMLVideoElement>
     }, LOAD_TIMEOUT_MS);
     const cleanup = () => {
       window.clearTimeout(timer);
-      video.onloadedmetadata = null;
+      video.onloadeddata = null;
       video.onerror = null;
     };
-    video.onloadedmetadata = () => {
+    video.onloadeddata = () => {
       cleanup();
       resolve(video);
     };
@@ -69,7 +69,8 @@ function seek(video: HTMLVideoElement, time: number): Promise<void> {
     video.onseeked = () => {
       window.clearTimeout(timer);
       video.onseeked = null;
-      resolve();
+      // Give the browser one paint tick to decode the seeked frame before canvas drawImage
+      window.requestAnimationFrame(() => resolve());
     };
     video.currentTime = time;
   });

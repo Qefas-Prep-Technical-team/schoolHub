@@ -2,9 +2,10 @@
 
 import React, { useState, useMemo, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Building2, CheckCircle2, ChevronRight, Mail, Shield, UploadCloud, Settings, Sparkles, Users, CreditCard, MessageSquare, GraduationCap, LayoutDashboard, Calendar, Layers, BookOpen, FileSpreadsheet, Maximize2, X, Info, FileText, Clock, QrCode, ClipboardList, FileCheck2, BarChart3, Award } from 'lucide-react';
+import { Building2, CheckCircle2, ChevronRight, Mail, Shield, UploadCloud, Settings, Sparkles, Users, CreditCard, MessageSquare, GraduationCap, LayoutDashboard, Calendar, Layers, BookOpen, FileSpreadsheet, Maximize2, X, Info, FileText, Clock, QrCode, ClipboardList, FileCheck2, BarChart3, Award, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import CheerAnimation from './_components/CheerAnimation';
 import { useAuthStore, resolveUserDashboard } from '../login/services/auth-store';
 import Lottie from "lottie-react";
@@ -508,7 +509,21 @@ function SuccessStep({ theme, userType }: { theme: any; userType?: string }) {
                 <div className="mt-8 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/10 border border-orange-100 dark:border-orange-900/20 max-w-md mx-auto flex gap-3 items-start text-left">
                     <Info className="text-orange-500 shrink-0 mt-0.5" size={18} />
                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                        <strong>Need a refresher?</strong> You can always revisit this onboarding tour by clicking the <strong>"Revisit Onboarding"</strong> button on your dashboard's <strong>Settings</strong> page.
+                        <strong>Need a refresher?</strong> You can always revisit this onboarding tour by clicking the <strong>&quot;Revisit Onboarding&quot;</strong> button on your dashboard&apos;s <strong>Settings</strong> page.
+                    </p>
+                </div>
+
+                <div className="mt-3 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/20 max-w-md mx-auto flex gap-3 items-start text-left">
+                    <PlayCircle className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" size={18} />
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                        <strong>Want step-by-step walkthroughs?</strong> You can watch tutorial learning videos by visiting the{' '}
+                        <Link
+                            href={`/tutorials${userType ? `?role=${userType.toLowerCase()}` : ''}`}
+                            className="font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                        >
+                            Tutorials page
+                        </Link>
+                        .
                     </p>
                 </div>
             </div>

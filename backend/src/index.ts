@@ -116,6 +116,8 @@ app.use(
 );
 
 const server = http.createServer(app);
+// Tutorial videos (up to 1 GB) stream through this server; Node's 5 minute default is too short.
+server.requestTimeout = 30 * 60 * 1000;
 
 import { startCronJobs } from "./scripts/cron";
 import prisma, { logPoolConfig } from "./config/database";

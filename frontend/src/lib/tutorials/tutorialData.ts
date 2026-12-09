@@ -279,7 +279,7 @@ export async function discardTutorialUploads(keys: string[]): Promise<void> {
 }
 
 /**
- * PUTs a file to a presigned S3 URL with progress and cancellation. XHR is used because
+ * PUTs a file to the signed upload URL with progress and cancellation. XHR is used because
  * fetch() cannot report upload progress.
  */
 export function uploadFileToPresignedUrl(
@@ -287,9 +287,14 @@ export function uploadFileToPresignedUrl(
   file: Blob,
   options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}
 ): Promise<void> {
+  const apiBase = (platformClient.defaults.baseURL || "").replace(/\/+$/, "");
+  const resolvedUrl = /^https?:\/\//i.test(target.uploadUrl)
+    ? target.uploadUrl
+    : `${apiBase}${target.uploadUrl.startsWith("/") ? "" : "/"}${target.uploadUrl}`;
+
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open(target.method, target.uploadUrl);
+    xhr.open(target.method, resolvedUrl);
     Object.entries(target.headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) options.onProgress?.(event.loaded / event.total);
@@ -298,7 +303,7 @@ export function uploadFileToPresignedUrl(
       if (xhr.status >= 200 && xhr.status < 300) resolve();
       else reject(new Error(`Upload failed (${xhr.status})`));
     };
-    xhr.onerror = () => reject(new Error("Upload failed: network error or storage CORS not configured"));
+    xhr.onerror = () => reject(new Error("Upload failed: network error or server unreachable"));
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
     if (options.signal) {
       if (options.signal.aborted) {

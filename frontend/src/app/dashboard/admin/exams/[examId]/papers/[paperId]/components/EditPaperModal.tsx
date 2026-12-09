@@ -25,6 +25,7 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import LaTeXRenderer from "@/components/ui/LaTeXRenderer";
 import ConnectedExamsSection from "./ConnectedExamsSection";
+import { parsePaperInstructions, serializePaperInstructions } from "@/lib/exams/paperInstructions";
 
 const formatDateForInput = (dateStr: string) => {
   if (!dateStr) return "";
@@ -145,7 +146,7 @@ export default function EditPaperModal({
       subjectId: paper?.subjectId || exam?.subjectId || "",
       teacherId: paper?.teacherId || exam?.teacherId || "",
       title: paper?.title || exam?.title || "",
-      instructions: paper?.instructions || "",
+      instructions: parsePaperInstructions(paper?.instructions).general,
       readingContent: paper?.readingContent || "",
       durationMinutes: paper?.durationMinutes || exam?.durationMinutes || 60,
       creationMode: paper?.creationMode || "MANUAL",
@@ -176,7 +177,7 @@ export default function EditPaperModal({
         subjectId: paper?.subjectId || exam?.subjectId || "",
         teacherId: paper?.teacherId || exam?.teacherId || "",
         title: paper?.title || exam?.title || "",
-        instructions: paper?.instructions || "",
+        instructions: parsePaperInstructions(paper?.instructions).general,
         readingContent: paper?.readingContent || "",
         durationMinutes: paper?.durationMinutes || exam?.durationMinutes || 60,
         creationMode: paper?.creationMode || "MANUAL",
@@ -203,7 +204,11 @@ export default function EditPaperModal({
         subjectId: data.subjectId,
         teacherId: data.teacherId,
         title: data.title,
-        instructions: data.instructions,
+        instructions: serializePaperInstructions({
+          version: 1,
+          general: data.instructions,
+          tags: parsePaperInstructions(paper?.instructions).tags,
+        }),
         readingContent: data.readingContent,
         durationMinutes: data.durationMinutes,
         creationMode: data.creationMode,

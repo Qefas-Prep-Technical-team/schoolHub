@@ -1334,7 +1334,7 @@ export const updateSubjectPaperService = async (paperId: string, data: {
     where: { id: paperId },
     data: {
       title: data.title || undefined,
-      instructions: data.instructions || undefined,
+      instructions: data.instructions !== undefined ? (data.instructions || null) : undefined,
       durationMinutes: data.durationMinutes !== undefined ? data.durationMinutes : undefined,
       readingContent: data.readingContent === "" ? null : (data.readingContent || undefined),
       images: data.images !== undefined ? data.images : undefined,

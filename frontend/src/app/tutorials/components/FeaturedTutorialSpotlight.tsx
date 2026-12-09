@@ -1,19 +1,18 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { CheckCircle2, Clock, FileText, Play, Sparkles } from "lucide-react";
 import {
   formatDuration,
   getTutorialSection,
-  resolveTutorialThumbnail,
   type TutorialItem,
 } from "@/lib/tutorials/tutorialData";
 import type { DashboardRole } from "@/lib/navigation/roleSections";
 import { getRoleVisual } from "./tutorialTheme";
 import { tutorialHref } from "./TutorialCard";
+import TutorialThumbnailMedia from "./TutorialThumbnailMedia";
 
 interface FeaturedTutorialSpotlightProps {
   tutorial: TutorialItem;
@@ -39,11 +38,8 @@ export default function FeaturedTutorialSpotlight({
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left: 16:9 Media Cover */}
           <div className="lg:col-span-6 relative min-h-[240px] sm:min-h-[320px] bg-slate-950 group overflow-hidden">
-            <Image
-              src={resolveTutorialThumbnail(tutorial)}
-              alt={tutorial.title}
-              fill
-              unoptimized
+            <TutorialThumbnailMedia
+              item={tutorial}
               sizes="(min-width: 1024px) 50vw, 100vw"
               className="object-cover group-hover:scale-105 transition-transform duration-700 opacity-90"
             />

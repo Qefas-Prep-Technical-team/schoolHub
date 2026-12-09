@@ -5,6 +5,7 @@ import { Camera, CheckCircle2, ImagePlus, Loader2, Sparkles, X } from "lucide-re
 import { TUTORIAL_UPLOAD_LIMITS } from "@/lib/tutorials/tutorialData";
 import type { UploadState } from "./useTutorialUpload";
 import UploadProgress from "./UploadProgress";
+import TutorialThumbnailMedia from "@/app/tutorials/components/TutorialThumbnailMedia";
 
 export interface FrameCandidate {
   id: string;
@@ -13,6 +14,8 @@ export interface FrameCandidate {
 }
 
 interface ThumbnailPickerProps {
+  title?: string;
+  videoUrl?: string;
   thumbnailUrl: string | null;
   candidates: FrameCandidate[];
   selectedCandidateId: string | null;
@@ -27,6 +30,8 @@ interface ThumbnailPickerProps {
 }
 
 export default function ThumbnailPicker({
+  title = "Current thumbnail",
+  videoUrl = "",
   thumbnailUrl,
   candidates,
   selectedCandidateId,
@@ -41,6 +46,8 @@ export default function ThumbnailPicker({
 }: ThumbnailPickerProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = isCompressing || uploadState.status === "uploading";
+  const selectedCandidatePreview = candidates.find((c) => c.id === selectedCandidateId)?.previewUrl;
+  const displayThumbnailUrl = busy && selectedCandidatePreview ? selectedCandidatePreview : thumbnailUrl;
 
   return (
     <div className="space-y-4 pt-5 border-t border-slate-100 dark:border-slate-800">
@@ -92,9 +99,12 @@ export default function ThumbnailPicker({
 
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative w-full sm:w-56 aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0">
-          {thumbnailUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumbnailUrl} alt="Current thumbnail" className="w-full h-full object-cover" />
+          {displayThumbnailUrl || videoUrl ? (
+            <TutorialThumbnailMedia
+              item={{ title, thumbnailUrl: displayThumbnailUrl, videoUrl }}
+              sizes="224px"
+              className="object-cover"
+            />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-[11px] text-slate-400 px-3 text-center">
               No thumbnail yet
@@ -128,11 +138,10 @@ export default function ThumbnailPicker({
                     disabled={busy}
                     onClick={() => onPickCandidate(candidate)}
                     aria-label={`Use frame ${idx + 1}`}
-                    className={`relative aspect-video h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer disabled:cursor-wait ${
-                      selected
+                    className={`relative aspect-video h-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer disabled:cursor-wait ${selected
                         ? "border-indigo-600 ring-2 ring-indigo-500/30"
                         : "border-slate-300 dark:border-slate-700 opacity-75 hover:opacity-100"
-                    }`}
+                      }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={candidate.previewUrl} alt={`Frame ${idx + 1}`} className="w-full h-full object-cover" />

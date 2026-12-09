@@ -1,7 +1,6 @@
-import { randomUUID } from "crypto";
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { getS3Client } from "../../upload/services/s3-upload.service";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
+import https from "https";
+import type { Request, Response } from "express";
 import {
   TUTORIAL_UPLOAD_PREFIX,
   TUTORIAL_UPLOAD_RULES,
@@ -9,31 +8,50 @@ import {
 } from "./tutorials.schema";
 
 /**
- * S3 storage for tutorial videos and thumbnails uploaded by platform staff.
- * Objects live under `platform/tutorials/` and never count against any school's storage quota.
+ * Bunny.net storage for tutorial videos and thumbnails uploaded by platform staff.
+ * Objects live under `platform/tutorials/` in the Bunny storage zone and never count against
+ * any school's storage quota.
+ *
+ * Bunny's storage API authenticates with the zone password, which must never reach the browser,
+ * so uploads go through this server: `/upload-url` returns a short-lived signed URL pointing at
+ * `PUT /api/platform/tutorials/upload/:token`, and that route streams the request body straight
+ * to Bunny without buffering it in memory.
  */
 
-const PRESIGNED_URL_TTL_SECONDS = 60 * 60;
+const UPLOAD_TOKEN_TTL_SECONDS = 60 * 60;
 
-function getBucket(): string {
-  const bucket = process.env.AWS_S3_BUCKET_NAME;
-  if (!bucket) {
-    throw Object.assign(new Error("Video storage is not configured (AWS_S3_BUCKET_NAME is missing)."), {
-      statusCode: 503,
-    });
-  }
-  return bucket;
+interface BunnyConfig {
+  zone: string;
+  apiKey: string;
+  host: string;
+  publicBase: string;
 }
 
-/**
- * Public URL for an object key. AWS_S3_PUBLIC_BASE_URL (e.g. a CloudFront domain or a local
- * S3-compatible server) overrides the default virtual-hosted S3 URL used elsewhere in the app.
- */
+function getBunnyConfig(): BunnyConfig {
+  const zone = (process.env.BUNNY_STORAGE_ZONE_NAME || "").trim();
+  const apiKey = (process.env.BUNNY_STORAGE_API_KEY || "").trim();
+  const region = (process.env.BUNNY_STORAGE_REGION || "").trim();
+  const pullZone = (process.env.BUNNY_PULL_ZONE_URL || "").trim();
+  if (!zone || !apiKey || !pullZone) {
+    throw Object.assign(
+      new Error(
+        "Video storage is not configured (BUNNY_STORAGE_ZONE_NAME, BUNNY_STORAGE_API_KEY and BUNNY_PULL_ZONE_URL are required)."
+      ),
+      { statusCode: 503 }
+    );
+  }
+  const publicBase = (/^https?:\/\//i.test(pullZone) ? pullZone : `https://${pullZone}`).replace(/\/+$/, "");
+  return {
+    zone,
+    apiKey,
+    host: region ? `${region}.storage.bunnycdn.com` : "storage.bunnycdn.com",
+    publicBase,
+  };
+}
+
+/** Public CDN URL for an object key. */
 export function buildTutorialPublicUrl(key: string): string {
-  const base = process.env.AWS_S3_PUBLIC_BASE_URL?.replace(/\/+$/, "");
-  if (base) return `${base}/${key}`;
-  const region = process.env.AWS_REGION || "us-east-1";
-  return `https://${getBucket()}.s3.${region}.amazonaws.com/${key}`;
+  return `${getBunnyConfig().publicBase}/${key}`;
 }
 
 export function isTutorialObjectKey(key: string, kind?: TutorialUploadKind): boolean {
@@ -53,7 +71,85 @@ function safeFileName(fileName: string, contentType: string): string {
   return `file.${TUTORIAL_UPLOAD_RULES.extensionFor(contentType)}`;
 }
 
+function newObjectKey(kind: TutorialUploadKind, fileName: string, contentType: string): string {
+  return `${TUTORIAL_UPLOAD_PREFIX[kind]}${randomUUID()}-${safeFileName(fileName, contentType)}`;
+}
+
+/** Sends one request to the Bunny storage API and resolves with its status code and body. */
+function bunnyRequest(
+  method: "PUT" | "DELETE",
+  key: string,
+  options: { contentType?: string; contentLength?: number; body?: Buffer | Request } = {}
+): Promise<{ status: number; body: string }> {
+  const config = getBunnyConfig();
+  const headers: Record<string, string | number> = { AccessKey: config.apiKey };
+  if (options.contentType) headers["Content-Type"] = options.contentType;
+  if (options.contentLength !== undefined) headers["Content-Length"] = options.contentLength;
+
+  return new Promise((resolve, reject) => {
+    const upstream = https.request(
+      { hostname: config.host, path: encodeURI(`/${config.zone}/${key}`), method, headers },
+      (res) => {
+        let body = "";
+        res.on("data", (chunk) => (body += chunk));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+      }
+    );
+    upstream.on("error", reject);
+
+    const body = options.body;
+    if (!body) {
+      upstream.end();
+    } else if (Buffer.isBuffer(body)) {
+      upstream.end(body);
+    } else {
+      // Browser cancelled or the connection dropped: abort the Bunny upload too.
+      body.on("error", (error) => upstream.destroy(error));
+      body.on("close", () => {
+        if (!body.complete) upstream.destroy(new Error("Upload cancelled by client"));
+      });
+      body.pipe(upstream);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Signed upload tokens
+// ---------------------------------------------------------------------------
+interface UploadTokenPayload {
+  k: string; // object key
+  t: string; // content type
+  s: number; // exact size in bytes
+  e: number; // expiry, unix seconds
+}
+
+function sign(data: string): string {
+  return createHmac("sha256", `tutorial-upload:${getBunnyConfig().apiKey}`).update(data).digest("base64url");
+}
+
+function createUploadToken(payload: UploadTokenPayload): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${data}.${sign(data)}`;
+}
+
+function readUploadToken(token: string): UploadTokenPayload | null {
+  const [data, signature] = token.split(".");
+  if (!data || !signature) return null;
+  const expected = Buffer.from(sign(data));
+  const given = Buffer.from(signature);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(data, "base64url").toString()) as UploadTokenPayload;
+    if (typeof payload.e !== "number" || payload.e < Math.floor(Date.now() / 1000)) return null;
+    if (typeof payload.k !== "string" || !isTutorialObjectKey(payload.k)) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 export interface TutorialUploadTarget {
+  /** Path relative to the API base URL, e.g. `/platform/tutorials/upload/<token>`. */
   uploadUrl: string;
   key: string;
   publicUrl: string;
@@ -68,32 +164,58 @@ export async function createTutorialUploadUrl(input: {
   contentType: string;
   size: number;
 }): Promise<TutorialUploadTarget> {
-  const bucket = getBucket();
-  const key = `${TUTORIAL_UPLOAD_PREFIX[input.kind]}${randomUUID()}-${safeFileName(
-    input.fileName,
-    input.contentType
-  )}`;
-
-  const command = new PutObjectCommand({
-    Bucket: bucket,
-    Key: key,
-    ContentType: input.contentType,
-    ContentLength: input.size,
-    CacheControl: "public, max-age=31536000, immutable",
-  });
-
-  const uploadUrl = await getSignedUrl(getS3Client(), command, {
-    expiresIn: PRESIGNED_URL_TTL_SECONDS,
+  const key = newObjectKey(input.kind, input.fileName, input.contentType);
+  const token = createUploadToken({
+    k: key,
+    t: input.contentType,
+    s: input.size,
+    e: Math.floor(Date.now() / 1000) + UPLOAD_TOKEN_TTL_SECONDS,
   });
 
   return {
-    uploadUrl,
+    uploadUrl: `/platform/tutorials/upload/${token}`,
     key,
     publicUrl: buildTutorialPublicUrl(key),
     method: "PUT",
     headers: { "Content-Type": input.contentType },
-    expiresIn: PRESIGNED_URL_TTL_SECONDS,
+    expiresIn: UPLOAD_TOKEN_TTL_SECONDS,
   };
+}
+
+/**
+ * PUT /api/platform/tutorials/upload/:token
+ * Streams the request body to Bunny. The signed token is the authorisation: it is only issued to
+ * an authenticated tutorial editor and fixes the object key, content type and exact size.
+ */
+export async function handleTutorialUpload(req: Request, res: Response) {
+  const payload = readUploadToken(String(req.params.token || ""));
+  if (!payload) {
+    return res.status(403).json({ success: false, message: "Upload link is invalid or has expired" });
+  }
+
+  const contentType = (req.headers["content-type"] || "").split(";")[0].trim();
+  const contentLength = Number(req.headers["content-length"]);
+  if (contentType !== payload.t) {
+    return res.status(400).json({ success: false, message: "Content-Type does not match the upload link" });
+  }
+  if (!Number.isFinite(contentLength) || contentLength !== payload.s) {
+    return res.status(400).json({ success: false, message: "File size does not match the upload link" });
+  }
+
+  try {
+    const result = await bunnyRequest("PUT", payload.k, { contentType, contentLength, body: req });
+    if (result.status < 200 || result.status >= 300) {
+      console.error(`[tutorials.storage] Bunny upload failed (${result.status}):`, result.body);
+      return res
+        .status(502)
+        .json({ success: false, message: `Video storage rejected the upload (${result.status})` });
+    }
+    return res.status(200).json({ success: true, data: { key: payload.k } });
+  } catch (error) {
+    if (res.headersSent || res.destroyed) return;
+    console.error("[tutorials.storage] Bunny upload error:", error);
+    return res.status(502).json({ success: false, message: "Could not reach video storage" });
+  }
 }
 
 /**
@@ -107,19 +229,20 @@ export async function deleteTutorialObjects(keys: Array<string | null | undefine
   );
   if (targets.length === 0) return;
 
-  let bucket: string;
   try {
-    bucket = getBucket();
+    getBunnyConfig();
   } catch (error) {
     console.error("[tutorials.storage] Cannot delete objects, storage not configured:", targets, error);
     return;
   }
 
-  const s3 = getS3Client();
   await Promise.all(
     targets.map(async (key) => {
       try {
-        await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+        const result = await bunnyRequest("DELETE", key);
+        if (result.status >= 300 && result.status !== 404) {
+          console.error(`[tutorials.storage] Failed to delete ${key} (${result.status}):`, result.body);
+        }
       } catch (error) {
         console.error(`[tutorials.storage] Failed to delete ${key}:`, error);
       }
@@ -137,19 +260,14 @@ export async function uploadTutorialObject(input: {
   contentType: string;
   fileName: string;
 }): Promise<{ key: string; publicUrl: string }> {
-  const bucket = getBucket();
-  const key = `${TUTORIAL_UPLOAD_PREFIX[input.kind]}${randomUUID()}-${safeFileName(
-    input.fileName,
-    input.contentType
-  )}`;
-  await getS3Client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: input.body,
-      ContentType: input.contentType,
-      CacheControl: "public, max-age=31536000, immutable",
-    })
-  );
+  const key = newObjectKey(input.kind, input.fileName, input.contentType);
+  const result = await bunnyRequest("PUT", key, {
+    contentType: input.contentType,
+    contentLength: input.body.length,
+    body: input.body,
+  });
+  if (result.status < 200 || result.status >= 300) {
+    throw new Error(`Bunny.net storage returned ${result.status}: ${result.body}`);
+  }
   return { key, publicUrl: buildTutorialPublicUrl(key) };
 }

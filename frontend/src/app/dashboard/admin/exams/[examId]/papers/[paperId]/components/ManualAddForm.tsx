@@ -26,6 +26,12 @@ import {
 } from "lucide-react";
 import FormulaPalette from "./FormulaPalette";
 import MediaLibraryModal from "./MediaLibraryModal";
+import QuestionInstructionTagPicker from "./QuestionInstructionTagPicker";
+import {
+  getTagsForQuestion,
+  parsePaperInstructions,
+  serializePaperInstructions,
+} from "@/lib/exams/paperInstructions";
 import { useAuthStore } from "@/app/(auth)/login/services/auth-store";
 import {
   saveEncryptedDraft,
@@ -75,8 +81,8 @@ function QuestionEditorPane({
             type="button"
             onClick={() => onEditorModeChange('normal')}
             className={`px-3 py-1.5 text-[11px] font-black tracking-wide transition-all ${editorMode === 'normal'
-                ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
-                : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+              ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
+              : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
               }`}
           >
             ✏️ Normal
@@ -85,8 +91,8 @@ function QuestionEditorPane({
             type="button"
             onClick={() => onEditorModeChange('math')}
             className={`px-3 py-1.5 text-[11px] font-black tracking-wide transition-all border-l border-slate-200 dark:border-slate-700 ${editorMode === 'math'
-                ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
-                : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+              ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
+              : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
               }`}
           >
             𝑓(𝑥) Math
@@ -178,8 +184,8 @@ function OptionRow({
   return (
     <div
       className={`rounded-2xl border-2 transition-all ${isCorrect
-          ? "border-emerald-400 dark:border-emerald-500 bg-emerald-50/40 dark:bg-emerald-900/10"
-          : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+        ? "border-emerald-400 dark:border-emerald-500 bg-emerald-50/40 dark:bg-emerald-900/10"
+        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
         }`}
     >
       <div className="flex items-center gap-3 px-3 py-2.5">
@@ -189,8 +195,8 @@ function OptionRow({
           onClick={onSelect}
           title={isCorrect ? "Correct answer" : "Mark as correct"}
           className={`h-9 w-9 rounded-xl flex-shrink-0 flex items-center justify-center border-2 font-black text-sm transition-all ${isCorrect
-              ? "bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-200/60 dark:shadow-emerald-900/40"
-              : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-400 hover:border-emerald-300 hover:text-emerald-600"
+            ? "bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-200/60 dark:shadow-emerald-900/40"
+            : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-400 hover:border-emerald-300 hover:text-emerald-600"
             }`}
         >
           {isCorrect ? <Check size={15} /> : letter}
@@ -243,11 +249,13 @@ export default function ManualAddForm({
   examId,
   onCancel,
   initialData,
+  rawInstructions,
 }: {
   paperId: string;
   examId: string;
   onCancel: () => void;
   initialData?: any;
+  rawInstructions?: string | null;
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -270,6 +278,11 @@ export default function ManualAddForm({
   const [explanation, setExplanation] = useState(initialData?.explanation || "");
   const [showPalette, setShowPalette] = useState(true);
   const [editorMode, setEditorMode] = useState<'normal' | 'math'>('normal');
+  const initialLinkedTagIds = getTagsForQuestion(
+    parsePaperInstructions(rawInstructions),
+    initialData?.id
+  ).map((t) => t.id);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initialLinkedTagIds);
   const questionRef = useRef<HTMLTextAreaElement>(null);
   const isEditing = !!initialData;
 
@@ -443,11 +456,49 @@ export default function ManualAddForm({
 
   const addQuestionMutation = useMutation({
     mutationFn: async (data: any) => {
-      if (isEditing) return examService.updateQuestion(initialData.id, data);
-      const response = await apiClient.post(`/exams/${examId}/papers/${paperId}/questions/manual`, {
-        questions: [data],
-      });
-      return response.data;
+      let result: any;
+      if (isEditing) {
+        result = await examService.updateQuestion(initialData.id, data);
+      } else {
+        const response = await apiClient.post(`/exams/${examId}/papers/${paperId}/questions/manual`, {
+          questions: [data],
+        });
+        result = response.data;
+      }
+
+      // Sync instruction color tags if any tags exist on the paper
+      const parsed = parsePaperInstructions(rawInstructions);
+      const savedQuestionId: string | undefined =
+        initialData?.id ||
+        result?.data?.[0]?.id ||
+        result?.data?.id ||
+        result?.[0]?.id;
+
+      if (savedQuestionId && parsed.tags.length > 0) {
+        const currentIds = getTagsForQuestion(parsed, savedQuestionId).map((t) => t.id);
+        const changed =
+          currentIds.length !== selectedTagIds.length ||
+          currentIds.some((id) => !selectedTagIds.includes(id));
+
+        if (changed) {
+          const updatedTags = parsed.tags.map((tag) => {
+            const shouldLink = selectedTagIds.includes(tag.id);
+            const filtered = tag.questionIds.filter((qid) => qid !== savedQuestionId);
+            return {
+              ...tag,
+              questionIds: shouldLink ? [...filtered, savedQuestionId] : filtered,
+            };
+          });
+          await examService.updateSubjectPaper(paperId, {
+            instructions: serializePaperInstructions({
+              ...parsed,
+              tags: updatedTags,
+            }),
+          });
+        }
+      }
+
+      return result;
     },
     onSuccess: () => {
       clearEncryptedDraft(user?.id, paperId, draftContextKey);
@@ -583,8 +634,8 @@ export default function ManualAddForm({
                     type="button"
                     onClick={() => setType(t.value)}
                     className={`flex-1 py-2 px-2 text-[11px] font-bold transition-all whitespace-nowrap ${type === t.value
-                        ? "bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900"
-                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-200"
+                      ? "bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900"
+                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-200"
                       }`}
                   >
                     {t.label}
@@ -779,10 +830,10 @@ export default function ManualAddForm({
                     type="button"
                     onClick={() => setCorrectAnswer(val)}
                     className={`py-4 rounded-2xl border-2 font-black text-lg transition-all ${correctAnswer === val
-                        ? val === "TRUE"
-                          ? "bg-emerald-50 border-emerald-400 text-emerald-700 dark:bg-emerald-900/20 dark:border-emerald-500 dark:text-emerald-400"
-                          : "bg-red-50 border-red-400 text-red-700 dark:bg-red-900/20 dark:border-red-500 dark:text-red-400"
-                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:border-slate-300"
+                      ? val === "TRUE"
+                        ? "bg-emerald-50 border-emerald-400 text-emerald-700 dark:bg-emerald-900/20 dark:border-emerald-500 dark:text-emerald-400"
+                        : "bg-red-50 border-red-400 text-red-700 dark:bg-red-900/20 dark:border-red-500 dark:text-red-400"
+                      : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:border-slate-300"
                       }`}
                   >
                     {val === "TRUE" ? "✓ True" : "✗ False"}
@@ -805,6 +856,13 @@ export default function ManualAddForm({
               />
             </div>
           )}
+
+          {/* Instruction Color Tags */}
+          <QuestionInstructionTagPicker
+            rawInstructions={rawInstructions}
+            selectedTagIds={selectedTagIds}
+            onChange={setSelectedTagIds}
+          />
 
           {/* Explanation */}
           <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">

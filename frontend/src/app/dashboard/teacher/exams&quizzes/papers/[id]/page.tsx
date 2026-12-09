@@ -16,6 +16,8 @@ import ReadingContentModal from "@/app/dashboard/admin/exams/[examId]/papers/[pa
 import PaperPreviewModal from "@/app/dashboard/admin/exams/[examId]/papers/[paperId]/components/PaperPreviewModal";
 import EditPaperModal from "@/app/dashboard/admin/exams/[examId]/papers/[paperId]/components/EditPaperModal";
 import GradeDetailsModal from "@/app/dashboard/teacher/grades/components/GradeDetailsModal";
+import PaperInstructionsTab from "./components/PaperInstructionsTab";
+import { parsePaperInstructions } from "@/lib/exams/paperInstructions";
 import type {
   GradeStatus,
   PaperQuestionReviewItem,
@@ -154,6 +156,7 @@ export interface Paper {
   totalMarks: number;
   durationMinutes: number;
   passMark?: number;
+  instructions?: string | null;
   readingContent?: string;
   subject?: {
     name: string;
@@ -1154,7 +1157,7 @@ export default function TeacherPaperDetailPage() {
 
       <main className="max-w-[106rem] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 md:py-8">
         <Tabs defaultValue="questions" className="w-full">
-          <TabsList className="mb-6 md:mb-8 p-1 bg-slate-100/70 dark:bg-slate-800/60 rounded-2xl w-full sm:max-w-md border border-slate-200/50 dark:border-slate-800/50 grid grid-cols-2">
+          <TabsList className="mb-6 md:mb-8 p-1 bg-slate-100/70 dark:bg-slate-800/60 rounded-2xl w-full sm:max-w-xl border border-slate-200/50 dark:border-slate-800/50 grid grid-cols-3">
             <TabsTrigger
               value="questions"
               className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:shadow-sm py-2.5 font-bold text-xs uppercase tracking-wider transition-all"
@@ -1165,6 +1168,20 @@ export default function TeacherPaperDetailPage() {
                 <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-600 text-slate-700 dark:text-slate-200 shrink-0">
                   {paper.questions?.length || 0}
                 </span>
+              </div>
+            </TabsTrigger>
+            <TabsTrigger
+              value="instructions"
+              className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:shadow-sm py-2.5 font-bold text-xs uppercase tracking-wider transition-all"
+            >
+              <div className="flex items-center justify-center gap-2">
+                <BookOpen size={15} className="shrink-0" />
+                <span>Instruction</span>
+                {parsePaperInstructions(paper.instructions).tags.length > 0 && (
+                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
+                    {parsePaperInstructions(paper.instructions).tags.length}
+                  </span>
+                )}
               </div>
             </TabsTrigger>
             <TabsTrigger
@@ -1186,6 +1203,15 @@ export default function TeacherPaperDetailPage() {
               paperId={paperId}
               examId={examId}
               paper={paper}
+            />
+          </TabsContent>
+
+          <TabsContent value="instructions">
+            <PaperInstructionsTab
+              paperId={paperId}
+              rawInstructions={paper.instructions}
+              questions={paper.questions || []}
+              readOnly={isMainExamPublished}
             />
           </TabsContent>
 
@@ -1331,8 +1357,8 @@ export default function TeacherPaperDetailPage() {
                                   </div>
 
                                   <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black tracking-wider uppercase shrink-0 ${result.type === 'MANUAL'
-                                      ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
-                                      : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                                    : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
                                     }`}>
                                     {result.type === 'MANUAL' && result.examAttemptId ? 'OVERRIDE' : result.type}
                                   </span>
@@ -1605,8 +1631,8 @@ export default function TeacherPaperDetailPage() {
                                     <td className="px-6 py-4 text-right">
                                       <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                         <span className={`px-2.5 py-1 rounded-lg text-[9px] font-black tracking-widest uppercase ${result.type === 'MANUAL'
-                                            ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
-                                            : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                                          ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                                          : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
                                           }`}>
                                           {result.type === 'MANUAL' && result.examAttemptId ? 'MANUAL OVERRIDE' : result.type}
                                         </span>

@@ -63,7 +63,7 @@ export default function OnThisPage({ groups, accentText }: OnThisPageProps) {
   const grouped = byGroup(groups);
 
   return (
-    <>
+    <div className="mb-6 lg:mb-0 lg:sticky lg:top-28 lg:self-start">
       {/* Mobile / tablet */}
       <div className="lg:hidden sticky top-20 z-20 -mx-1 px-1 py-2 bg-slate-50/90 dark:bg-[#070b14]/90 backdrop-blur">
         <label htmlFor="tutorials-jump" className="sr-only">
@@ -91,7 +91,7 @@ export default function OnThisPage({ groups, accentText }: OnThisPageProps) {
       </div>
 
       {/* Desktop */}
-      <nav aria-label="On this page" className="hidden lg:block sticky top-28 self-start max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
+      <nav aria-label="On this page" className="hidden lg:block max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
         <p className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-3">
           On this page
         </p>
@@ -130,6 +130,6 @@ export default function OnThisPage({ groups, accentText }: OnThisPageProps) {
           ))}
         </div>
       </nav>
-    </>
+    </div>
   );
 }

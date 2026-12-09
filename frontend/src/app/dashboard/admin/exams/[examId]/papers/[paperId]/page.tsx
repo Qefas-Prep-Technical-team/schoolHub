@@ -16,6 +16,8 @@ import ConfirmationModal from "../../../components/ui/ConfirmationModal";
 import ReadingContentModal from "./components/ReadingContentModal";
 import PaperPreviewModal from "./components/PaperPreviewModal";
 import EditPaperModal from "./components/EditPaperModal";
+import PaperInstructionsTab from "@/app/dashboard/teacher/exams&quizzes/papers/[id]/components/PaperInstructionsTab";
+import { parsePaperInstructions } from "@/lib/exams/paperInstructions";
 import { useState, useMemo } from "react";
 import { BookOpen, Eye, Settings as SettingsIcon } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
@@ -795,10 +797,10 @@ export default function PaperDetailPage() {
           </div>
         </div>
 
-        {/* ── Tabs Navigation: Questions vs Graded / Attempts ───────── */}
+        {/* ── Tabs Navigation: Questions vs Instruction vs Graded / Attempts ───────── */}
         <Tabs defaultValue="questions" className="w-full space-y-6">
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <TabsList className="p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-800 grid grid-cols-2 w-full sm:w-80">
+            <TabsList className="p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-800 grid grid-cols-3 w-full sm:w-[28rem]">
               <TabsTrigger
                 value="questions"
                 className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm py-2 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
@@ -808,6 +810,18 @@ export default function PaperDetailPage() {
                 <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
                   {paper.questions?.length || 0}
                 </span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="instructions"
+                className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm py-2 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
+              >
+                <BookOpen size={14} className="shrink-0" />
+                <span>Instruction</span>
+                {parsePaperInstructions(paper.instructions).tags.length > 0 && (
+                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
+                    {parsePaperInstructions(paper.instructions).tags.length}
+                  </span>
+                )}
               </TabsTrigger>
               <TabsTrigger
                 value="graded"
@@ -828,6 +842,15 @@ export default function PaperDetailPage() {
               paperId={paperId}
               examId={examId}
               paper={paper}
+            />
+          </TabsContent>
+
+          {/* Tab 2: Paper Instructions & Color Tags */}
+          <TabsContent value="instructions" className="mt-0 focus-visible:outline-none">
+            <PaperInstructionsTab
+              paperId={paperId}
+              rawInstructions={paper.instructions}
+              questions={paper.questions || []}
             />
           </TabsContent>
 

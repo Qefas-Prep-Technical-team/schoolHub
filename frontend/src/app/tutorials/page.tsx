@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, BookOpen, RotateCcw } from "lucide-react";
+import { AlertTriangle, BookOpen, LayoutGrid, List, RotateCcw } from "lucide-react";
 import { usePublishedTutorials } from "@/lib/tutorials/useTutorials";
 import { DASHBOARD_ROLES } from "@/lib/navigation/roleSections";
 import { getTutorialSection, type TutorialItem } from "@/lib/tutorials/tutorialData";
@@ -80,6 +80,7 @@ function TutorialsContent() {
   const { data, isLoading, isError, error, refetch } = usePublishedTutorials();
   const tutorials = useMemo(() => data ?? [], [data]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   // "All guides" (default) combines alike sections across roles; a role tab follows its sidebar.
   const view: TutorialsView = viewFromParam(searchParams.get("role"));
@@ -230,17 +231,56 @@ function TutorialsContent() {
           </div>
         </div>
       ) : (
-        <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
-          <OnThisPage groups={groups} accentText={visual.accentText} />
-          <div className="space-y-14">
-            {groups.map((group) => (
-              <TutorialSectionBlock
-                key={group.section.key}
-                role={role}
-                group={group}
-                isSignedIn={isSignedIn}
-              />
-            ))}
+        <div className="space-y-6">
+          <div className="flex items-center justify-end">
+            <div
+              role="group"
+              aria-label="Tutorial layout"
+              className="inline-flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode("grid")}
+                aria-pressed={viewMode === "grid"}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  viewMode === "grid"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <LayoutGrid size={14} />
+                <span>Grid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                aria-pressed={viewMode === "list"}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  viewMode === "list"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <List size={14} />
+                <span>List</span>
+              </button>
+            </div>
+          </div>
+
+          <div className={groups.length >= 2 ? "lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10" : undefined}>
+            <OnThisPage groups={groups} accentText={visual.accentText} />
+            <div className="space-y-14 min-w-0">
+              {groups.map((group) => (
+                <TutorialSectionBlock
+                  key={group.section.key}
+                  role={role}
+                  group={group}
+                  isSignedIn={isSignedIn}
+                  hasSidebar={groups.length >= 2}
+                  viewMode={viewMode}
+                />
+              ))}
+            </div>
           </div>
         </div>
       )}

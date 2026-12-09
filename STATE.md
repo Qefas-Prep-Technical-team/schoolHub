@@ -14,6 +14,36 @@
   - **Browser upload check**: not run — needs a dev server pointed at a test API.
 - **Follow-ups**: fix the frontend ESLint dependency mismatch (`@eslint/eslintrc` vs `minimatch`); admin features manifest still lacks Device Verification and gates Inquiries on `inquiries` while the sidebar uses `subdomain`; add an S3 lifecycle rule for orphaned uploads; student/parent group names follow the real sidebars.
 
+### Wednesday, December 9, 2026
+- [x] **Full Backend & Frontend Production Build Verification (Post Instruction Color Tags & Reading Modal Polish)**:
+  - **Backend**: `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` — exited `0`, 0 errors.
+  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) — exited `0` (`Compiled successfully in 2.9min`, `Finished TypeScript in 2.9min`, `Generating static pages using 3 workers (212/212) in 34.2s`, 0 errors).
+- [x] **Reading Passage Modal Close Button & CTA Contrast Fix (`StudentReadingModal.tsx`)**:
+  - Hid the duplicate default `DialogContent` close button (`[&>button]:hidden`) so only the header close button appears, and updated `"Continue to Questions"` from `bg-primary text-white` (white-on-white in dark mode) to `bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white`.
+- [x] **Paper "Instruction" Tab & Color-Tagged Question Instructions (`/dashboard/teacher/exams&quizzes/papers/[id]`, `/dashboard/admin/exams/[examId]/papers/[paperId]`, `/Exams&Quizzes/exam/[examId]`)**:
+  - **Shared Model & Helper (`frontend/src/lib/exams/paperInstructions.ts`)**: Added `parsePaperInstructions`, `serializePaperInstructions`, `getTagsForQuestion`, and an 8-color palette (`INSTRUCTION_COLOR_PALETTE`), storing general instructions + color-tagged question-linked instruction blocks in `SubjectExamPaper.instructions` with zero DB schema changes and full backward compatibility for plain-text instructions.
+  - **Backend (`backend/src/modules/exam/exam.service.ts`)**: Updated `updateSubjectPaperService` so `instructions` can be updated or cleared cleanly (`data.instructions !== undefined ? (data.instructions || null) : undefined`).
+  - **Teacher & Admin Paper Pages (`PaperInstructionsTab.tsx`, `teacher/exams&quizzes/papers/[id]/page.tsx`, `admin/exams/[examId]/papers/[paperId]/page.tsx`, `QuestionManager.tsx`, `ManualAddForm.tsx`, `QuestionInstructionTagPicker.tsx`, `EditPaperModal.tsx`)**: Added the **Instruction** tab with General Instructions editor, Color-Tagged Instruction builder (color swatch picker, tag label, LaTeX/Markdown content + preview, quick range input like `1-5` or `1,3,5`, Select All / Clear, and clickable `Q1..Qn` pills), linked color-tag badges with hover instruction popups on `QuestionManager` cards, in-form color-tag linking inside `ManualAddForm` (add & edit question), and tag preservation in `EditPaperModal`.
+  - **Student Exam Taker & Paper Preview (`ExamTakerView.tsx`, `ExamPreviewPage.tsx`)**: Decoded general instructions and rendered color-tagged instruction banners (with color tag pill + full instruction) right above linked questions in both the student exam taker and teacher/admin Preview Mode.
+- [x] **Onboarding Final Step Tutorials Link (`frontend/src/app/(auth)/onboarding/page.tsx`)**:
+  - Added a callout card directly beneath the `"Revisit Onboarding"` notice on the final onboarding step inviting users to watch tutorial learning videos on the `/tutorials` page (scoped to their role query param).
+- [x] **Tutorials Grid / List View Switch (`/tutorials`)**:
+  - Added a **Grid / List** layout toggle (defaulting to **Grid**) in `frontend/src/app/tutorials/page.tsx` and wired `viewMode` into `TutorialSectionBlock.tsx` to switch between responsive vertical cards (`grid`) and horizontal rows (`list`).
+- [x] **Tutorials Section Grid & Single-Video Row Polish (`/tutorials?role=admin` & All Role Tabs)**:
+  - Updated `TutorialCard.tsx`, `TutorialSectionBlock.tsx`, and `tutorials/page.tsx` so single-video sections render as a clean full-width horizontal card (`sm:w-72 md:w-80` 16:9 media + content) instead of leaving 2/3 empty grid space, and multi-video sections use a spacious 2-column grid (`md:grid-cols-2`) when the `OnThisPage` sidebar is shown.
+- [x] **Register Missing `PUT /api/platform/tutorials/upload/:token` Route (`backend/src/modules/platform/tutorials/tutorials.route.ts`)**:
+  - Registered `router.put("/upload/:token", handleTutorialUpload)` (previously imported from `tutorials.storage.ts` but never mounted on the router, causing `404` on video and thumbnail uploads).
+- [x] **Tutorial Video & Thumbnail Upload URL Fix (`frontend/src/lib/tutorials/tutorialData.ts`)**:
+  - Fixed `uploadFileToPresignedUrl` sending relative `uploadUrl` paths (`/platform/tutorials/upload/:token`) to the Next.js frontend origin (`localhost:3000`) instead of `platformClient.defaults.baseURL` (`http://localhost:5000/api`), which caused thumbnail/video `PUT` uploads to 404 and revert after showing the local preview briefly.
+- [x] **Console Tutorial Editor Poster Thumbnail Preview Fix (`ThumbnailPicker.tsx`, `EditorMediaStep.tsx`)**:
+  - Updated `ThumbnailPicker` to render `TutorialThumbnailMedia` (using `thumbnailUrl`, YouTube poster, or `<video preload="metadata">` frame `#t=0.5` with error fallback) instead of a raw `<img>` with no `onError` handler or video-frame fallback when editing tutorials on `/console/tutorials` Step 2 (`Video & Poster`).
+- [x] **Console Tutorials Thumbnail Display & Frame Extraction Fix (`/console/tutorials`)**:
+  - Updated `ConsoleTutorialCard.tsx` to use `TutorialThumbnailMedia` (showing explicit/YouTube thumbnails with `onError` fallback, or `<video preload="metadata">` frame `#t=0.5` when no poster image is set).
+  - Hardened `loadVideo` (`onloadeddata`) and `seek` (`requestAnimationFrame` after `onseeked`) in `tutorialMediaUtils.ts` so browser-side video frame extraction reliably decodes frames before `canvas.drawImage`, and surfaced upload failure toast in `EditorMediaStep.tsx`.
+- [x] **Tutorials Library Grid Layout & Video Thumbnail Fix (`/tutorials`)**:
+  - **CSS Grid Column Fix (`frontend/src/app/tutorials/components/OnThisPage.tsx`, `frontend/src/app/tutorials/page.tsx`)**: Wrapped `OnThisPage`'s mobile dropdown and desktop sidebar in a single root `<div>` (instead of a React Fragment whose two direct children occupied both columns of `lg:grid-cols-[13rem_minmax(0,1fr)]` and pushed the entire video list into a narrow `13rem` second row) and only applied the 2-column grid when `groups.length >= 2`.
+  - **Video Thumbnail Rendering (`TutorialThumbnailMedia.tsx`, `TutorialCard.tsx`, `FeaturedTutorialSpotlight.tsx`)**: Extracted `TutorialThumbnailMedia` to render explicit/YouTube thumbnails with `onError` fallback, render a direct `<video preload="metadata">` frame (`#t=0.5`) for uploaded Bunny/MP4/WebM videos without a custom poster, and fall back cleanly to `DEFAULT_TUTORIAL_THUMBNAIL`.
+
 ### Friday, December 4, 2026
 - [x] **Full Backend & Frontend Production Build Verification (Post Department Filter & Exam Taker UI Fixes)**:
   - **Backend**: `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` — exited `0`, 0 errors.

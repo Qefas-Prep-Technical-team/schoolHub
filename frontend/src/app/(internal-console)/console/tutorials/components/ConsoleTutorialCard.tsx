@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   Check,
@@ -21,10 +20,10 @@ import {
   formatDuration,
   getTutorialSection,
   getTutorialSlug,
-  resolveTutorialThumbnail,
   type TutorialItem,
 } from "@/lib/tutorials/tutorialData";
 import { getConsoleRoleBadge } from "./tutorialEditorUtils";
+import TutorialThumbnailMedia from "@/app/tutorials/components/TutorialThumbnailMedia";
 
 interface ConsoleTutorialCardProps {
   item: TutorialItem;
@@ -55,11 +54,9 @@ export default function ConsoleTutorialCard({
     <article className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700/60 transition-all flex flex-col group">
       {/* 16:9 Media Banner */}
       <div className="relative aspect-video bg-slate-950 overflow-hidden">
-        <Image
-          src={resolveTutorialThumbnail(item)}
-          unoptimized
-          alt={item.title}
-          fill
+        <TutorialThumbnailMedia
+          item={item}
+          sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
           className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-85"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent" />

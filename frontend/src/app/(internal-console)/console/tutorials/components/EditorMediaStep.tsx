@@ -108,6 +108,8 @@ export default function EditorMediaStep({
       if (result) {
         onKeyUploaded(result.key);
         onChange({ thumbnailUrl: result.publicUrl, thumbnailKey: result.key });
+      } else {
+        toast.error("Thumbnail upload failed. Make sure the backend server is running with Bunny.net configured.");
       }
   };
 
@@ -324,6 +326,8 @@ export default function EditorMediaStep({
       )}
 
       <ThumbnailPicker
+        title={title || "Tutorial thumbnail"}
+        videoUrl={previewUrl}
         thumbnailUrl={value.thumbnailUrl}
         candidates={candidates}
         selectedCandidateId={selectedCandidateId}

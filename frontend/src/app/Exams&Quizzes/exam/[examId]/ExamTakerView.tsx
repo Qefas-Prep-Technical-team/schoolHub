@@ -18,6 +18,11 @@ import ExamDetails from './start/components/ExamDetails';
 import QuestionCard from './start/components/QuestionCard';
 import QuestionNavigation from './start/components/QuestionNavigation';
 import { SubjectPaper, SubjectAttempt } from "@/lib/api/services/examService";
+import {
+  getInstructionColorStyle,
+  getTagsForQuestion,
+  parsePaperInstructions,
+} from "@/lib/exams/paperInstructions";
 import { AxiosError } from "axios";
 
 export interface ExamTakerAnswer {
@@ -1021,6 +1026,14 @@ export function ExamTakerView(props: ExamTakerViewProps) {
   );
 
   // TAKER VIEW
+  const activePaperInstructions = parsePaperInstructions(
+    activeSubject?.instructions || currentSubjectPapers[0]?.instructions
+  );
+  const generalInstructionText = exam.instructions || activePaperInstructions.general;
+  const activeQuestionInstructionTags = getTagsForQuestion(
+    activePaperInstructions,
+    activeQuestion?.id
+  );
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-light dark:bg-background-dark text-[#111827] dark:text-[#D1D5DB]">
       <div className="flex min-h-screen w-full">
@@ -1087,20 +1100,41 @@ export function ExamTakerView(props: ExamTakerViewProps) {
               statusLabel={examStatusLabel}
             />
 
-            {(exam.instructions || currentSubjectPapers[0]?.instructions) && (
+            {generalInstructionText && (
               <div className="p-6 rounded-2xl bg-primary/5 border border-primary/10 space-y-3">
                 <h3 className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
                   <Info size={16} /> Instructions
                 </h3>
                 <LaTeXRenderer
-                  content={exam.instructions || currentSubjectPapers[0]?.instructions || ""}
+                  content={generalInstructionText}
                   className="text-slate-700 dark:text-slate-300"
                 />
               </div>
             )}
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div className="lg:col-span-2">
+              <div className="lg:col-span-2 space-y-4">
+                {activeQuestionInstructionTags.map((tag) => {
+                  const colorStyle = getInstructionColorStyle(tag.color);
+                  return (
+                    <div
+                      key={tag.id}
+                      className={`p-4 sm:p-5 rounded-2xl border shadow-xs space-y-2 ${colorStyle.banner}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${colorStyle.badge}`}
+                        >
+                          <span className={`h-2 w-2 rounded-full ${colorStyle.dot}`} />
+                          {tag.label}
+                        </span>
+                      </div>
+                      {tag.content && (
+                        <LaTeXRenderer content={tag.content} className="text-sm leading-relaxed" />
+                      )}
+                    </div>
+                  );
+                })}
                 <QuestionCard
                   id={activeQuestion?.id || ""}
                   number={activeQuestionIndex + 1}

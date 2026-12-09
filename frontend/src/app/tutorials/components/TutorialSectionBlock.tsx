@@ -14,6 +14,9 @@ interface TutorialSectionBlockProps {
   role?: DashboardRole;
   group: PublicSectionGroup | AllGuidesSectionGroup;
   isSignedIn: boolean;
+  /** True when the left "On this page" sidebar is visible on desktop. */
+  hasSidebar?: boolean;
+  viewMode?: "grid" | "list";
 }
 
 function isCombined(group: PublicSectionGroup | AllGuidesSectionGroup): group is AllGuidesSectionGroup {
@@ -21,7 +24,13 @@ function isCombined(group: PublicSectionGroup | AllGuidesSectionGroup): group is
 }
 
 /** One section on the public page: heading, divider, cards and quick link(s). */
-export default function TutorialSectionBlock({ role, group, isSignedIn }: TutorialSectionBlockProps) {
+export default function TutorialSectionBlock({
+  role,
+  group,
+  isSignedIn,
+  hasSidebar = false,
+  viewMode = "grid",
+}: TutorialSectionBlockProps) {
   const { section, tutorials } = group;
   const Icon = section.icon;
   const visual = getRoleVisual(role ?? "ALL");
@@ -94,17 +103,37 @@ export default function TutorialSectionBlock({ role, group, isSignedIn }: Tutori
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {tutorials.map((item, index) => (
-          <TutorialCard
-            key={item.id}
-            item={item}
-            index={index}
-            viewRole={role}
-            showSection={showMemberSection}
-          />
-        ))}
-      </div>
+      {viewMode === "list" ? (
+        <div className="space-y-4">
+          {tutorials.map((item, index) => (
+            <TutorialCard
+              key={item.id}
+              item={item}
+              index={index}
+              viewRole={role}
+              showSection={showMemberSection}
+              layout="horizontal"
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${
+            hasSidebar ? "" : "xl:grid-cols-3"
+          }`}
+        >
+          {tutorials.map((item, index) => (
+            <TutorialCard
+              key={item.id}
+              item={item}
+              index={index}
+              viewRole={role}
+              showSection={showMemberSection}
+              layout="vertical"
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

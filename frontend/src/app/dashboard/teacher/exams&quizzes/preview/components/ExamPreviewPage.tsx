@@ -3,18 +3,25 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { 
-  X, 
-  Loader2, 
-  ArrowLeft, 
-  BookOpen, 
-  Clock, 
-  ShieldAlert, 
-  Eye, 
-  LayoutGrid, 
+import {
+  X,
+  Loader2,
+  ArrowLeft,
+  BookOpen,
+  Clock,
+  ShieldAlert,
+  Eye,
+  LayoutGrid,
   ChevronRight,
-  CheckCircle2
+  CheckCircle2,
+  Info,
 } from 'lucide-react';
+import LaTeXRenderer from '@/components/ui/LaTeXRenderer';
+import {
+  getInstructionColorStyle,
+  getTagsForQuestion,
+  parsePaperInstructions,
+} from '@/lib/exams/paperInstructions';
 import QuestionViewer from './QuestionViewer';
 import ExamInfo from './ExamInfo';
 import Breadcrumbs from './Breadcrumbs';
@@ -81,7 +88,7 @@ export default function ExamPreviewPage({
     queryKey: ['previewPapers', id, type],
     queryFn: async () => {
       if (!id) return [];
-      
+
       if (type === 'subject_paper') {
         const paper = await examService.getPaperById('none', id);
         return paper ? [paper] : [];
@@ -127,25 +134,25 @@ export default function ExamPreviewPage({
 
   const activePaper = livePapers?.[activePaperIndex];
   const hasReadingContent = Boolean(
-    activePaper?.readingContent || 
+    activePaper?.readingContent ||
     (activePaper?.images && activePaper.images.length > 0)
   );
 
   // Map SubjectExamQuestion to Question Viewer format
   const questions = useMemo(() => {
     if (!activePaper?.questions) return [];
-    
+
     return activePaper.questions
       .slice()
       .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
       .map((q: any, index: number) => {
         const options = [q.optionA, q.optionB, q.optionC, q.optionD].filter(Boolean) as string[];
         let correctIndex = undefined;
-        
+
         if (q.correctAnswer) {
           const matchingIndex = options.findIndex(
-            (opt, i) => 
-              opt === q.correctAnswer || 
+            (opt, i) =>
+              opt === q.correctAnswer ||
               (q.correctAnswer.length === 1 && String.fromCharCode(65 + i) === q.correctAnswer)
           );
           if (matchingIndex !== -1) {
@@ -155,6 +162,7 @@ export default function ExamPreviewPage({
 
         return {
           id: index + 1,
+          questionId: q.id as string,
           text: q.question,
           options,
           correctAnswer: correctIndex,
@@ -204,7 +212,7 @@ export default function ExamPreviewPage({
       ...prev,
       [questionId]: answerIndex,
     }));
-    
+
     if (!answeredQuestions.has(questionId)) {
       setAnsweredQuestions(prev => new Set(prev).add(questionId));
     }
@@ -375,11 +383,10 @@ export default function ExamPreviewPage({
                 key={paper.id}
                 type="button"
                 onClick={() => setActivePaperIndex(idx)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border ${
-                  activePaperIndex === idx
+                className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border ${activePaperIndex === idx
                     ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                }`}
+                  }`}
               >
                 {paper.title}
               </button>
@@ -389,13 +396,30 @@ export default function ExamPreviewPage({
 
         {/* Exam Info Card */}
         <div className="mb-4">
-          <ExamInfo 
-            examData={examData} 
-            isLoading={isLoadingPapers} 
+          <ExamInfo
+            examData={examData}
+            isLoading={isLoadingPapers}
             hasReadingContent={hasReadingContent}
             onOpenReadingModal={() => setShowReadingModal(true)}
           />
         </div>
+
+        {/* General Paper Instructions */}
+        {(() => {
+          const parsedInstructions = parsePaperInstructions(activePaper?.instructions);
+          if (!parsedInstructions.general) return null;
+          return (
+            <div className="mb-4 p-4 sm:p-5 rounded-2xl bg-primary/5 border border-primary/15 space-y-2">
+              <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-1.5">
+                <Info className="w-4 h-4" /> General Instructions
+              </h3>
+              <LaTeXRenderer
+                content={parsedInstructions.general}
+                className="text-sm text-slate-700 dark:text-slate-300"
+              />
+            </div>
+          );
+        })()}
 
         {/* Mobile Quick Question Scrubber (One-tap question switching on phone screens) */}
         {questions.length > 0 && (
@@ -418,13 +442,12 @@ export default function ExamPreviewPage({
                     key={q.id}
                     type="button"
                     onClick={() => handleNavigateToQuestion(q.id)}
-                    className={`h-8 min-w-[32px] px-2 rounded-lg text-xs font-bold shrink-0 transition-all ${
-                      isCurrent
+                    className={`h-8 min-w-[32px] px-2 rounded-lg text-xs font-bold shrink-0 transition-all ${isCurrent
                         ? 'bg-emerald-600 text-white ring-2 ring-emerald-500 shadow-xs'
                         : isAnswered
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                    }`}
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}
                   >
                     {q.id}
                   </button>
@@ -486,7 +509,33 @@ export default function ExamPreviewPage({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
             {/* Question Viewer Column */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 space-y-4">
+              {(() => {
+                const parsedInstructions = parsePaperInstructions(activePaper?.instructions);
+                const currentQ = questions.find((q) => q.id === currentQuestion);
+                const activeTags = getTagsForQuestion(parsedInstructions, currentQ?.questionId);
+                return activeTags.map((tag) => {
+                  const colorStyle = getInstructionColorStyle(tag.color);
+                  return (
+                    <div
+                      key={tag.id}
+                      className={`p-4 sm:p-5 rounded-2xl border shadow-xs space-y-2 ${colorStyle.banner}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${colorStyle.badge}`}
+                        >
+                          <span className={`h-2 w-2 rounded-full ${colorStyle.dot}`} />
+                          {tag.label}
+                        </span>
+                      </div>
+                      {tag.content && (
+                        <LaTeXRenderer content={tag.content} className="text-sm leading-relaxed" />
+                      )}
+                    </div>
+                  );
+                });
+              })()}
               <QuestionViewer
                 questions={questions}
                 currentQuestion={currentQuestion}

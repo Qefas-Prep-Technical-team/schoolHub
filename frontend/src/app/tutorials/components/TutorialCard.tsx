@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Clock, ListChecks, Play } from "lucide-react";
@@ -9,12 +8,12 @@ import {
   formatDuration,
   getTutorialSection,
   getTutorialSlug,
-  resolveTutorialThumbnail,
   type TutorialItem,
 } from "@/lib/tutorials/tutorialData";
 import type { DashboardRole } from "@/lib/navigation/roleSections";
 import { getRoleVisual } from "./tutorialTheme";
 import { roleToParam } from "./tutorialSections";
+import TutorialThumbnailMedia from "./TutorialThumbnailMedia";
 
 interface TutorialCardProps {
   item: TutorialItem;
@@ -23,6 +22,8 @@ interface TutorialCardProps {
   viewRole?: DashboardRole;
   /** Hide the section label when the card already sits under its section heading. */
   showSection?: boolean;
+  /** Horizontal card layout for sections with a single video. */
+  layout?: "vertical" | "horizontal";
 }
 
 export function tutorialHref(item: TutorialItem, viewRole?: DashboardRole): string {
@@ -30,28 +31,42 @@ export function tutorialHref(item: TutorialItem, viewRole?: DashboardRole): stri
   return viewRole ? `${base}?role=${roleToParam(viewRole)}` : base;
 }
 
-export default function TutorialCard({ item, index, viewRole, showSection = false }: TutorialCardProps) {
+export default function TutorialCard({
+  item,
+  index,
+  viewRole,
+  showSection = false,
+  layout = "vertical",
+}: TutorialCardProps) {
   const roleVisual = getRoleVisual(viewRole ?? item.role);
   const href = tutorialHref(item, viewRole);
   const duration = formatDuration(item.durationSec);
   const section = getTutorialSection(item, viewRole);
+  const isHorizontal = layout === "horizontal";
 
   return (
     <motion.article
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.04, 0.24) }}
-      className="group flex flex-col bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 shadow-xs hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-none hover:border-blue-500/40 hover:-translate-y-1 transition-all duration-300"
+      className={`group flex bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 shadow-xs hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-none hover:border-blue-500/40 hover:-translate-y-0.5 transition-all duration-300 ${
+        isHorizontal ? "flex-col sm:flex-row" : "flex-col"
+      }`}
     >
       {/* 16:9 Thumbnail */}
-      <Link href={href} className="relative aspect-video w-full overflow-hidden bg-slate-950 block">
-        <Image
-          src={resolveTutorialThumbnail(item)}
-          alt={item.title}
-          fill
-          unoptimized
-          sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-          className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+      <Link
+        href={href}
+        className={`relative aspect-video overflow-hidden bg-slate-950 block shrink-0 ${
+          isHorizontal ? "w-full sm:w-72 md:w-80" : "w-full"
+        }`}
+      >
+        <TutorialThumbnailMedia
+          item={item}
+          sizes={
+            isHorizontal
+              ? "(min-width: 768px) 320px, 100vw"
+              : "(min-width: 1024px) 45vw, (min-width: 768px) 50vw, 100vw"
+          }
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
 

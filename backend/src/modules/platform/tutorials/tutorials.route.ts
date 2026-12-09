@@ -13,6 +13,7 @@ import {
   setTutorialPublished,
   updateTutorial,
 } from "./tutorials.controller";
+import { handleTutorialUpload } from "./tutorials.storage";
 import { authenticatePlatformStaff, authorizePlatformRole } from "../../../middleware/platformAuthMiddleware";
 
 /** Platform roles allowed to upload and edit tutorials. Deleting stays with OWNER / TECH_ADMIN. */
@@ -43,6 +44,8 @@ router.post(
   authorizePlatformRole(TUTORIAL_EDITOR_ROLES),
   getTutorialUploadUrl
 );
+/** Receives the file itself. Authorised by the signed token from `/upload-url`, not a session. */
+router.put("/upload/:token", handleTutorialUpload);
 router.post(
   "/upload-discard",
   authenticatePlatformStaff,
