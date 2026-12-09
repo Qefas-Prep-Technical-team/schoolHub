@@ -109,6 +109,9 @@ function TutorialsContent() {
     return () => cancelAnimationFrame(frame);
   }, [groupKeys]);
 
+  // Nothing published for any role (and the request succeeded).
+  const catalogueEmpty = !isLoading && !isError && tutorials.length === 0;
+
   const otherRolesWithVideos = DASHBOARD_ROLES.filter(
     (r) => r !== role && tutorialsForRole(tutorials, r).length > 0
   );
@@ -121,6 +124,8 @@ function TutorialsContent() {
         onSelectRole={selectRole}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        hideCounts={isLoading || catalogueEmpty}
+        hideSearch={catalogueEmpty}
       />
 
       {!isLoading && featured && <FeaturedTutorialSpotlight tutorial={featured} viewRole={role} />}
@@ -144,6 +149,20 @@ function TutorialsContent() {
             <RotateCcw size={13} />
             <span>Try again</span>
           </button>
+        </div>
+      ) : catalogueEmpty ? (
+        <div className="text-center py-16 px-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div className="size-14 rounded-2xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4">
+            <BookOpen size={26} />
+          </div>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
+            Video tutorials are on their way
+          </h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Short walkthroughs for every page of the admin, teacher, student and parent dashboards
+            will appear here, grouped the same way as your sidebar. In the meantime, sign in below to
+            get started.
+          </p>
         </div>
       ) : groups.length === 0 ? (
         <div className="text-center py-16 px-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">

@@ -14,6 +14,9 @@ interface TutorialsHeroProps {
   onSelectRole: (role: DashboardRole) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  /** Nothing published yet (or still loading): hide search and the per-role counts. */
+  hideCounts?: boolean;
+  hideSearch?: boolean;
 }
 
 export default function TutorialsHero({
@@ -22,6 +25,8 @@ export default function TutorialsHero({
   onSelectRole,
   searchQuery,
   onSearchChange,
+  hideCounts = false,
+  hideSearch = false,
 }: TutorialsHeroProps) {
   const getRoleCount = (role: DashboardRole) => tutorialsForRole(tutorials, role).length;
 
@@ -58,6 +63,7 @@ export default function TutorialsHero({
       </motion.p>
 
       {/* Elevated Search Bar */}
+      {!hideSearch && (
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -85,6 +91,7 @@ export default function TutorialsHero({
           )}
         </div>
       </motion.div>
+      )}
 
       {/* Role tabs (kept in the URL as ?role=) */}
       <div role="tablist" aria-label="Choose your role" className="flex flex-wrap items-center justify-center gap-2">
@@ -109,6 +116,7 @@ export default function TutorialsHero({
             >
               <Icon size={15} className={isSelected ? "" : config.accentText} />
               <span>{config.label}</span>
+              {!hideCounts && (
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
                   isSelected
@@ -118,6 +126,7 @@ export default function TutorialsHero({
               >
                 {count}
               </span>
+              )}
             </button>
           );
         })}
