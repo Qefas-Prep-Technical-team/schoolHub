@@ -12,16 +12,20 @@ import {
 } from 'lucide-react';
 import { useCheckoutStore } from '@/utils/CheckoutStore';
 import { computeYearlySavings } from '@/lib/pricingResolver';
+import type { PlanStatus } from '@/lib/planStatus';
 
 interface EachPriceCardProps extends PricingTab {
     category?: string;
     index?: number;
     isSetupMode?: boolean;
+    planStatus?: PlanStatus;
+    isCheckingPlan?: boolean;
 }
 
 const EachPriceCard: FC<EachPriceCardProps> = ({
     name, description, pricing, type, trialDays, features, hasTrial,
-    isPopular, category, index = 0, storage, isSetupMode = false
+    isPopular, category, index = 0, storage, isSetupMode = false,
+    planStatus = 'none', isCheckingPlan = false
 }) => {
     const { billingType } = useBillingStore();
     const { user, isAuthenticated, userType } = useAuthStore();
@@ -33,17 +37,27 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
     const yearlySavings = computeYearlySavings(pricing);
     const canUseTrial = hasTrial && (!isAuthenticated || !user?.trialUsed);
 
-    const isCurrentPlan =
-        isAuthenticated &&
-        !!user?.plan &&
-        user.plan.toLowerCase() === type?.toLowerCase() &&
-        (user.billingCycle || 'monthly').toLowerCase() === billingType.toLowerCase();
+    const isTrialPlan = planStatus === 'trial';
+    const isCurrentPlan = planStatus === 'current' || isTrialPlan;
+    const isDowngrade = planStatus === 'downgrade';
+    // Signed-in users cannot check out a free plan; new schools pick it during setup instead.
+    const isFreeWhileSignedIn = !isSetupMode && isAuthenticated && type.toLowerCase() === 'free';
+    // A trial can still be turned into a paid subscription.
+    const isLocked = isCheckingPlan || planStatus === 'current' || isDowngrade || isFreeWhileSignedIn;
 
-    const isDeactivated = false; // Disable hierarchy-based deactivation per user request
-    const isTrialPlan = isCurrentPlan && !!user?.trialUsed;
+    const getButtonLabel = () => {
+        if (planStatus === 'current') return 'Current Plan';
+        if (isDowngrade) return 'Downgrade Unavailable';
+        if (isTrialPlan) return 'Subscribe Now';
+        if (planStatus === 'switch-to-yearly') return 'Switch to Yearly';
+        if (isFreeWhileSignedIn) return 'Free Plan';
+        if (isSetupMode && isAuthenticated && type.toLowerCase() === 'free') return 'Continue with Free';
+        if (canUseTrial) return `Start ${trialDays}-Day Free Trial`;
+        return amount === 0 ? 'Get Started Free' : 'Get Started';
+    };
 
     const handleAction = (e: React.MouseEvent) => {
-        if (isCurrentPlan || isDeactivated) return;
+        if (isLocked || isLoading) return;
         e.stopPropagation();
 
         const lowerCategory = category?.toLowerCase() || '';
@@ -109,7 +123,7 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
     };
 
     // ─── State Derivations ────────────────────────────────────────────────────
-    const isHighlighted = isPopular && !isCurrentPlan;
+    const isHighlighted = isPopular && !isCurrentPlan && !isDowngrade;
 
     return (
         <motion.div
@@ -119,15 +133,15 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
             className={`relative flex flex-col h-full rounded-3xl border transition-all duration-300 overflow-hidden
                 ${isCurrentPlan
                     ? 'border-emerald-400 dark:border-emerald-500 bg-white dark:bg-slate-900 shadow-[0_0_0_4px_rgba(52,211,153,0.15)] ring-0'
-                    : isDeactivated
-                    ? 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 opacity-50 grayscale pointer-events-none'
+                    : isDowngrade
+                    ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
                     : isHighlighted
                     ? 'border-blue-500 dark:border-blue-400 bg-white dark:bg-slate-900 shadow-[0_20px_60px_-10px_rgba(37,99,235,0.25)]'
                     : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-700'
                 }
-                ${!isCurrentPlan && !isDeactivated ? 'cursor-pointer' : ''}
+                ${isLocked ? '' : 'cursor-pointer'}
             `}
-            whileHover={!isCurrentPlan && !isDeactivated ? { y: -4 } : {}}
+            whileHover={isLocked ? {} : { y: -4 }}
             onClick={handleAction}
         >
             {/* Consistent top accent slot so all cards align horizontally */}
@@ -146,21 +160,19 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
                 <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide whitespace-nowrap shrink-0
                     ${isCurrentPlan
                         ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-                        : isDeactivated 
-                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 opacity-60'
                         : isHighlighted
                         ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                     }`}
                 >
-                    <span className={isCurrentPlan ? 'text-emerald-500' : isDeactivated ? 'text-slate-400' : isHighlighted ? 'text-blue-500' : 'text-slate-400'}>
+                    <span className={isCurrentPlan ? 'text-emerald-500' : isHighlighted ? 'text-blue-500' : 'text-slate-400'}>
                         {getIcon()}
                     </span>
                     <span>
                         {isCurrentPlan
                             ? (isTrialPlan ? 'Trial Active' : 'Current Plan')
-                            : isDeactivated
-                            ? 'Not Available'
+                            : isDowngrade
+                            ? 'Lower Plan'
                             : isHighlighted
                             ? 'Most Popular'
                             : 'Standard'}
@@ -170,7 +182,7 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
                 {isCurrentPlan && (
                     <BadgeCheck className="w-5 h-5 text-emerald-500 shrink-0" />
                 )}
-                {canUseTrial && !isCurrentPlan && (
+                {canUseTrial && !isCurrentPlan && !isDowngrade && (
                     <span className="text-[10px] font-black text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2.5 py-1 rounded-full uppercase tracking-wide whitespace-nowrap shrink-0">
                         {trialDays}-day trial
                     </span>
@@ -255,40 +267,28 @@ const EachPriceCard: FC<EachPriceCardProps> = ({
                 {/* CTA Button */}
                 <button
                     onClick={handleAction}
-                    disabled={isLoading || isCurrentPlan || isDeactivated || (!isSetupMode && isAuthenticated && type.toLowerCase() === 'free')}
+                    disabled={isLoading || isLocked}
                     className={`relative w-full py-4 rounded-2xl font-black text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 overflow-hidden
-                        ${(isCurrentPlan || isDeactivated || (!isSetupMode && isAuthenticated && type.toLowerCase() === 'free'))
+                        ${isDowngrade || isCheckingPlan
+                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-not-allowed'
+                            : isLocked
                             ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 cursor-not-allowed'
                             : isHighlighted
                             ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/30 active:scale-[0.98]'
                             : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-100 active:scale-[0.98]'
                         }`}
                 >
-                    {isLoading ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
+                    {isLoading || isCheckingPlan ? (
+                        <Loader2 className="w-5 h-5 animate-spin" aria-label={isCheckingPlan ? 'Checking your plan' : 'Loading'} />
                     ) : (
                         <>
-                            {(isCurrentPlan || (!isSetupMode && isAuthenticated && type.toLowerCase() === 'free')) && <CheckCircle2 className="w-4 h-4" />}
-                            <span>
-                                {isCurrentPlan
-                                    ? (isTrialPlan ? 'Trial Active' : 'Current Plan')
-                                    : isDeactivated
-                                    ? 'Existing Subscriber'
-                                    : (!isSetupMode && isAuthenticated && type.toLowerCase() === 'free')
-                                    ? 'Plan Unavailable'
-                                    : (isSetupMode && isAuthenticated && type.toLowerCase() === 'free')
-                                    ? 'Continue with Free'
-                                    : canUseTrial
-                                    ? `Start ${trialDays}-Day Free Trial`
-                                    : amount === 0
-                                    ? 'Get Started Free'
-                                    : 'Get Started'}
-                            </span>
-                            {(!isCurrentPlan && !isDeactivated && !(!isSetupMode && isAuthenticated && type.toLowerCase() === 'free')) && <ArrowRight className="w-4 h-4" />}
+                            {isLocked && !isDowngrade && <CheckCircle2 className="w-4 h-4" />}
+                            <span>{getButtonLabel()}</span>
+                            {!isLocked && <ArrowRight className="w-4 h-4" />}
                         </>
                     )}
-                    {/* Shine sweep on hover for non-current non-disabled */}
-                    {!isCurrentPlan && !isDeactivated && !(!isSetupMode && isAuthenticated && type.toLowerCase() === 'free') && (
+                    {/* Shine sweep on hover */}
+                    {!isLocked && (
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-700 ease-in-out pointer-events-none" />
                     )}
                 </button>

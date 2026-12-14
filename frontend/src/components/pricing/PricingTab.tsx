@@ -7,6 +7,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/app/(auth)/login/services/auth-store';
 import { pricingResolver } from '@/lib/pricingResolver';
+import { findCurrentPlan, getPlanStatus } from '@/lib/planStatus';
+import { useCurrentSubscription } from './useCurrentSubscription';
 import { usePublicPlatformSettings } from '@/lib/api/hooks/usePlatformGovernance';
 import { Sparkles } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,6 +27,7 @@ interface PricingTabProps {
 }
 
 export default function PricingTab({
+    billingType,
     isSetupMode = false,
     initialPlans,
     initialSettings,
@@ -77,6 +80,12 @@ export default function PricingTab({
     const filteredData = data?.find((d: { category?: string; tabs: unknown[] }) => 
         d.category?.toLowerCase() === categories[value]?.toLowerCase()
     );
+
+    // Only the user's own kind of plan can be their current one. New schools choosing a first plan have none yet.
+    const ownCategory = userType ? { PARENT: 'parents', STUDENT: 'students', TEACHER: 'teachers', ADMIN: 'schools' }[userType] : undefined;
+    const isOwnCategory = !isSetupMode && isAuthenticated && categories[value] === ownCategory;
+    const { subscription, isLoading: isCheckingPlan } = useCurrentSubscription(isOwnCategory);
+    const currentPlan = isOwnCategory ? findCurrentPlan(subscription, filteredData?.tabs ?? [], data) : undefined;
 
     const categoryLabels: Record<string, string> = {
         students: 'Students',
@@ -171,6 +180,8 @@ export default function PricingTab({
                                     category={filteredData.category}
                                     index={index}
                                     isSetupMode={isSetupMode}
+                                    planStatus={getPlanStatus(tab, currentPlan, subscription, billingType)}
+                                    isCheckingPlan={isCheckingPlan}
                                 />
                             ))}
                         </div>

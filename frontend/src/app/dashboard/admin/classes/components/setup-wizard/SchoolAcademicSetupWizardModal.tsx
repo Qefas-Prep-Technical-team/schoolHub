@@ -134,6 +134,7 @@ export const SchoolAcademicSetupWizardModal: React.FC<
       gradingSystem: [],
     });
     const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
+    const [isSavingGrading, setIsSavingGrading] = useState<boolean>(false);
 
     // Step 2 State
     const [levels, setLevels] = useState<string[]>([]);
@@ -241,6 +242,30 @@ export const SchoolAcademicSetupWizardModal: React.FC<
         );
       } finally {
         setIsSavingProfile(false);
+      }
+    };
+
+    const handleSaveGrading = async (
+      gradingSystem: SetupProfileFormData['gradingSystem']
+    ): Promise<boolean> => {
+      if (!schoolId) return false;
+      setIsSavingGrading(true);
+      try {
+        await schoolService.updateProfile(schoolId, { gradingSystem });
+        handleProfileChange('gradingSystem', gradingSystem);
+        queryClient.invalidateQueries({
+          queryKey: [...schoolQueryKeys.all, 'profile'],
+        });
+        toast.success('Standard 9-grade scale saved!');
+        return true;
+      } catch (err: unknown) {
+        const errorObj = err as { response?: { data?: { message?: string } } };
+        toast.error(
+          errorObj.response?.data?.message || 'Failed to save the grading scale'
+        );
+        return false;
+      } finally {
+        setIsSavingGrading(false);
       }
     };
 
@@ -741,6 +766,8 @@ export const SchoolAcademicSetupWizardModal: React.FC<
                                 onChange={handleProfileChange}
                                 onSaveProfile={handleSaveProfile}
                                 isSaving={isSavingProfile}
+                                onSaveGrading={handleSaveGrading}
+                                isSavingGrading={isSavingGrading}
                               />
                             )}
 

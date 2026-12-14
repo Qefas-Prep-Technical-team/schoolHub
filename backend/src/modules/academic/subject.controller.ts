@@ -11,6 +11,7 @@ import {
 } from "./subject.service";
 import { canManageSubject } from "./academic.permissions";
 import { handleError } from "../../utils/error-handler";
+import { toSchoolUuid } from "../school/services/school-access.service";
 
 export const createSubject = async (req: Request, res: Response) => {
   try {
@@ -26,7 +27,7 @@ export const createSubject = async (req: Request, res: Response) => {
       name,
       code,
       description,
-      schoolId,
+      schoolId: await toSchoolUuid(schoolId),
       scope,
     });
 
@@ -49,7 +50,7 @@ export const getSubjects = async (req: Request, res: Response) => {
     const subjects = await getSubjectsService({
       currentUserId: req.user.id,
       currentUserType: req.user.userType as UserRole,
-      schoolId: schoolId as string,
+      schoolId: await toSchoolUuid(schoolId as string),
     });
 
     return res.status(200).json({

@@ -299,9 +299,9 @@ export default function ProBuilderPage() {
           <Link href="/dashboard/admin/subdomain" className="px-6 py-3 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300 rounded-xl font-semibold transition-colors">
             Go Back
           </Link>
-          <button className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold shadow-md shadow-amber-500/20 transition-colors flex items-center gap-2">
+          <Link href="/dashboard/admin/billing/upgrade" className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold shadow-md shadow-amber-500/20 transition-colors flex items-center gap-2">
             <Crown className="w-4 h-4" /> Upgrade Subscription
-          </button>
+          </Link>
         </div>
       </div>
     );

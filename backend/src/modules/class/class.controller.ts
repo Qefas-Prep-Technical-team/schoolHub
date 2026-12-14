@@ -28,6 +28,7 @@ import {
   getClassHistoryService
 } from "./class.service";
 import { handleError } from "../../utils/error-handler";
+import { toSchoolUuid } from "../school/services/school-access.service";
 
 export const createClass = async (req: Request, res: Response) => {
   try {
@@ -129,7 +130,7 @@ export const createClass = async (req: Request, res: Response) => {
       name,
       section,
       scope,
-      schoolId,
+      schoolId: await toSchoolUuid(schoolId),
       level,
       term,
       session: session || sessionId,

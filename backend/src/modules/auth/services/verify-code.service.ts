@@ -159,7 +159,7 @@ export class VerifyCodeService {
         user = await withRetry(() =>
           prisma.admin.findUnique({
             where: { email: normalizedEmail },
-            include: { schoolAdmins: { include: { school: true } } },
+            include: { schoolAdmins: { include: { school: true }, orderBy: [{ active: "desc" }, { createdAt: "desc" }] } },
           })
         );
 
@@ -182,7 +182,7 @@ export class VerifyCodeService {
               verified: true,
               status: isSchoolOwner ? "APPROVED" : "PENDING",
             },
-            include: { schoolAdmins: { include: { school: true } } },
+            include: { schoolAdmins: { include: { school: true }, orderBy: [{ active: "desc" }, { createdAt: "desc" }] } },
           })
         );
 
@@ -247,7 +247,7 @@ export class VerifyCodeService {
         const updatedAdmin = await withRetry(() =>
           prisma.admin.findUnique({
             where: { id: user.id },
-            include: { schoolAdmins: { include: { school: true } } },
+            include: { schoolAdmins: { include: { school: true }, orderBy: [{ active: "desc" }, { createdAt: "desc" }] } },
           })
         );
 

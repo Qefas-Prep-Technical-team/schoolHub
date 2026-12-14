@@ -13,6 +13,14 @@ export const resolveSchoolId = async (
 };
 
 /**
+ * Like `resolveSchoolId`, for a school ID sent by a client before it is saved or compared: some
+ * sessions only hold the school's tenantId ("sch-123456"). An unknown ID is returned unchanged,
+ * so the access check that follows rejects it.
+ */
+export const toSchoolUuid = async <T extends string | undefined>(schoolId: T): Promise<T> =>
+  schoolId ? (((await resolveSchoolId(schoolId)) ?? schoolId) as T) : schoolId;
+
+/**
  * Helper to verify if the authenticated user belongs to a specific school.
  * This prevents IDOR/data leakage between tenants.
  */

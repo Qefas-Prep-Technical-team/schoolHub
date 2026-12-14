@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { canManageClass } from "../class.permissions";
 import { getClassesService, sendClassAnnouncementService } from "../class.service";
 import { handleError } from "../../../utils/error-handler";
+import { toSchoolUuid } from "../../school/services/school-access.service";
 
 export const getClasses = async (req: Request, res: Response) => {
   try {
@@ -18,7 +19,7 @@ export const getClasses = async (req: Request, res: Response) => {
     const data = await getClassesService({
       currentUserId: req.user.id,
       currentUserType: req.user.userType,
-      schoolId,
+      schoolId: await toSchoolUuid(schoolId),
       // Opt-in lightweight listing: `?students=none` drops each class's roster
       // (use `_count.enrollments` for sizes). Default keeps the full response.
       includeStudents: req.query.students !== "none",

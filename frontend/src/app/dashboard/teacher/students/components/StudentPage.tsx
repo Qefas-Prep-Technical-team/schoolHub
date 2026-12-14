@@ -167,6 +167,7 @@ const StudentPage: React.FC = () => {
                 isLoading={isLoading}
                 error={error}
                 searchQuery={searchQuery}
+                isClassSelected={!!selectedClassId}
                 currentPage={currentPage}
                 itemsPerPage={itemsPerPage}
               />
@@ -176,6 +177,7 @@ const StudentPage: React.FC = () => {
                 isLoading={isLoading}
                 error={error}
                 searchQuery={searchQuery}
+                isClassSelected={!!selectedClassId}
                 limit={itemsPerPage}
               />
             )}

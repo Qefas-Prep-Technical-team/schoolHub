@@ -108,6 +108,7 @@ export const authenticateToken = async (
                 role: true,
                 schoolAdmins: {
                   where: { active: true },
+                  orderBy: { createdAt: "desc" },
                   take: 1,
                   select: { schoolId: true, role: true },
                 },

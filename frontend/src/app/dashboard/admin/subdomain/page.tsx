@@ -9,6 +9,7 @@ import {
   useSchoolBilling
 } from "@/lib/api/hooks/useSchool";
 import SubdomainLivePreview from "./components/SubdomainLivePreview";
+import { ProAccessModal } from "./components/ProAccessModal";
 import { useAuthStore } from "@/app/(auth)/login/services/auth-store";
 import { toast } from "react-toastify";
 import ImageUpload from "@/components/reusable/ImageUpload";
@@ -154,12 +155,14 @@ export default function SubdomainBuilderPage() {
   const { data: schoolProfile } = useSchoolProfile(schoolId);
   const { data: schoolSettings } = useSchoolSettings(schoolId);
   const { data: landingData, isLoading } = useSchoolLandingPage(schoolId);
-  const { data: billingData } = useSchoolBilling(schoolId);
+  const { data: billingData, isLoading: isPlanLoading } = useSchoolBilling(schoolId);
   const { mutate: updateLandingPage, isPending: isSaving } = useUpdateSchoolLandingPage();
 
   const currentPlanName = (billingData?.subscription?.plan || schoolProfile?.plan || user?.plan || "FREE").toUpperCase();
   const isFreeOrBasic = currentPlanName.includes("FREE") || currentPlanName.includes("BASIC") || currentPlanName.includes("STARTER") || currentPlanName === "";
   const isTopTierPlan = !isFreeOrBasic;
+  // Name of the Pro feature the admin tried to use without access; opens the popup.
+  const [lockedFeature, setLockedFeature] = React.useState<string | null>(null);
 
   const [activeTab, setActiveTab] = React.useState<"hero" | "about" | "highlights" | "testimonials" | "settings" | "templates" | "contact">("hero");
   const [previewDarkMode, setPreviewDarkMode] = React.useState(true);
@@ -552,13 +555,14 @@ export default function SubdomainBuilderPage() {
 
           <button
             onClick={() => {
-              if (!isTopTierPlan || !currentPlanName) {
-                toast.error("You must upgrade to the Institutional Growth plan to access the Pro Builder.");
+              if (!isTopTierPlan) {
+                setLockedFeature("The Pro Builder");
                 return;
               }
               router.push("/dashboard/admin/subdomain/pro-builder");
             }}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white rounded-xl text-xs font-bold transition-all duration-200 shadow-lg shadow-amber-500/20 active:scale-95 cursor-pointer"
+            disabled={isPlanLoading}
+            className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white rounded-xl text-xs font-bold transition-all duration-200 shadow-lg shadow-amber-500/20 active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <Crown className="w-4 h-4" />
             Switch to Pro
@@ -1292,30 +1296,30 @@ export default function SubdomainBuilderPage() {
               </button>
               <button
                 onClick={() => {
-                  if (selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())) {
-                    toast.error("This is a Pro Builder template. Please upgrade to a top-tier subscription to use it.");
+                  if (selectedTemplate.isPro && !isTopTierPlan) {
+                    setLockedFeature(`The ${selectedTemplate.name} template`);
                     return;
                   }
                   if (window.confirm("Applying this template will replace any Pro Builder pages you currently have. Do you want to continue?")) {
                     handleApplyTemplate();
                   }
                 }}
-                disabled={isSaving}
-                className={`px-5 py-2 rounded-xl text-sm font-semibold shadow-md transition-colors flex items-center gap-2 ${selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())
+                disabled={isSaving || isPlanLoading}
+                className={`px-5 py-2 rounded-xl text-sm font-semibold shadow-md transition-colors flex items-center gap-2 ${selectedTemplate.isPro && !isTopTierPlan
                     ? "bg-amber-500 hover:bg-amber-600 text-white"
                     : "bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
                   }`}
               >
                 {isSaving ? (
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                ) : selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim()) ? (
+                ) : selectedTemplate.isPro && !isTopTierPlan ? (
                   <Crown className="w-4 h-4" />
                 ) : (
                   <CheckCircle className="w-4 h-4" />
                 )}
                 {isSaving
                   ? "Applying..."
-                  : selectedTemplate.isPro && ["FREE", "BASIC", "INSTITUTIONAL BASIC", "INSTITUTIONAL STARTER", ""].includes((schoolProfile?.plan || user?.plan || "FREE").toUpperCase().trim())
+                  : selectedTemplate.isPro && !isTopTierPlan
                     ? "Upgrade to Unlock"
                     : "Apply Template & Edit"}
               </button>
@@ -1323,6 +1327,13 @@ export default function SubdomainBuilderPage() {
           </div>
         </div>
       )}
+
+      <ProAccessModal
+        isOpen={lockedFeature !== null}
+        onClose={() => setLockedFeature(null)}
+        featureName={lockedFeature ?? ""}
+        currentPlanName={currentPlanName}
+      />
     </div>
   );
 }

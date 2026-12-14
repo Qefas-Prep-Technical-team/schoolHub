@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Student } from "./types";
-import { User, AlertCircle, ArrowRight, GraduationCap } from "lucide-react";
+import { StudentsEmptyState } from "./StudentsEmptyState";
+import { AlertCircle, ArrowRight, GraduationCap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import PerformanceBadge from "./PerformanceBadge";
@@ -11,11 +12,12 @@ interface StudentListProps {
   isLoading: boolean;
   error: unknown;
   searchQuery: string;
+  isClassSelected: boolean;
   currentPage?: number;
   itemsPerPage?: number;
 }
 
-const StudentList: React.FC<StudentListProps> = ({ students, isLoading, error, searchQuery, currentPage = 1, itemsPerPage = 8 }) => {
+const StudentList: React.FC<StudentListProps> = ({ students, isLoading, error, searchQuery, isClassSelected, currentPage = 1, itemsPerPage = 8 }) => {
   const getAttendanceStyles = (attendance: number) => {
     if (attendance >= 95) return "text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-md border border-blue-100 dark:border-blue-800/30";
     if (attendance >= 85) return "text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-md border border-emerald-100 dark:border-emerald-800/30";
@@ -60,21 +62,7 @@ const StudentList: React.FC<StudentListProps> = ({ students, isLoading, error, s
   }
 
   if (students.length === 0) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col items-center justify-center py-16 px-4 rounded-xl sm:rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center shadow-xs"
-      >
-        <div className="size-14 sm:size-16 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/60 text-slate-400 dark:text-emerald-400 flex items-center justify-center mb-4 shadow-inner">
-          <User className="size-7 sm:size-8" />
-        </div>
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">No students found</h3>
-        <p className="text-slate-500 dark:text-slate-400 mt-1.5 text-xs sm:text-sm max-w-sm text-center leading-relaxed">
-          {searchQuery ? `No results matching "${searchQuery}"` : "This class has no students assigned yet."}
-        </p>
-      </motion.div>
-    );
+    return <StudentsEmptyState searchQuery={searchQuery} isClassSelected={isClassSelected} />;
   }
 
   return (

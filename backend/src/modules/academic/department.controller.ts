@@ -11,6 +11,7 @@ import {
 } from "./department.service";
 import { canManageDepartment } from "./academic.permissions";
 import { handleError } from "../../utils/error-handler";
+import { toSchoolUuid } from "../school/services/school-access.service";
 
 const serializeDepartment = (dept: any): any => {
   if (!dept) return dept;
@@ -36,7 +37,7 @@ export const createDepartment = async (req: Request, res: Response) => {
       name,
       code,
       description,
-      schoolId,
+      schoolId: await toSchoolUuid(schoolId),
       scope,
     });
 
@@ -60,7 +61,7 @@ export const getDepartments = async (req: Request, res: Response) => {
     const departments = await getDepartmentsService({
       currentUserId: req.user.id,
       currentUserType: req.user.userType as UserRole,
-      schoolId: schoolId as string,
+      schoolId: await toSchoolUuid(schoolId as string),
       classId,
     });
 

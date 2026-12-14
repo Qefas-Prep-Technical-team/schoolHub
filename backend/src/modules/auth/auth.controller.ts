@@ -1187,7 +1187,7 @@ export const login = async (req: Request, res: Response) => {
         case UserRole.ADMIN:
           return await prisma.admin.findUnique({
             where: { email },
-            include: { schoolAdmins: { include: { school: true } } },
+            include: { schoolAdmins: { include: { school: true }, orderBy: [{ active: "desc" }, { createdAt: "desc" }] } },
           });
         case UserRole.TEACHER: {
           const teacher = await prisma.teacher.findUnique({
@@ -2804,7 +2804,7 @@ export const finalizeCheckoutSetup = async (req: Request, res: Response) => {
           case UserRole.ADMIN:
             user = await tx.admin.findUnique({
               where: { email },
-              include: { schoolAdmins: { include: { school: true } } },
+              include: { schoolAdmins: { include: { school: true }, orderBy: [{ active: "desc" }, { createdAt: "desc" }] } },
             });
             break;
           case UserRole.TEACHER:
@@ -3452,7 +3452,7 @@ export const login2FA = async (req: Request, res: Response) => {
     if (userType === UserRole.ADMIN)
       user = await prisma.admin.findUnique({
         where: { id: userId },
-        include: { schoolAdmins: { include: { school: true } } },
+        include: { schoolAdmins: { include: { school: true }, orderBy: [{ active: "desc" }, { createdAt: "desc" }] } },
       });
     else if (userType === UserRole.TEACHER) {
       const t = await prisma.teacher.findUnique({

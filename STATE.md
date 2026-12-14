@@ -4,7 +4,7 @@
 ### Monday, December 14, 2026
 - [x] **Full Backend & Frontend Production Build Verification**:
   - **Backend**: `tsc -p backend/tsconfig.json` + `tsc-alias -p backend/tsconfig.json` — exited `0`, 0 errors.
-  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) — exited `0` (`Compiled successfully in 2.2min`, `Finished TypeScript in 22.9s`, `Generating static pages using 3 workers (213/213) in 47s`, 0 errors).
+  - **Frontend**: `npm --prefix frontend run build` (`Next.js 16.3.7 (webpack)`) — exited `0` (`Compiled successfully in 3.0min`, `Finished TypeScript in 32.7s`, `Generating static pages using 3 workers (213/213) in 64s`, 0 errors).
 
 ### Wednesday, December 9, 2026
 - [x] **Tutorials Rebuilt Around Dashboard Sidebar Sections (branch `feature/tutorials-by-section`, cut from `staging` — `development` has no tutorials code) — Schema Ready for Manual Prisma Migration**:

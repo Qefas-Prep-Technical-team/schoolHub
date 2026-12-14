@@ -44,13 +44,13 @@ export default function StudentHero() {
         </div>
         <p className="text-slate-800 dark:text-white font-bold text-base sm:text-lg">No linked children found</p>
         <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-sm">
-          Link a student account in Linking Center to view their real-time academic profile and performance.
+          Add your child with their Student Access Code to view their real-time academic profile and performance.
         </p>
         <Link 
-          href="/dashboard/parent/linking" 
+          href="/dashboard/parent/my-children" 
           className="mt-4 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl transition-all shadow-sm"
         >
-          Go to Linking Center
+          Add a Child
         </Link>
       </section>
     )

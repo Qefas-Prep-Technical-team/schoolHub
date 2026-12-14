@@ -39,12 +39,23 @@ export interface SetupProfileFormData {
   gradingSystem: Array<{ grade: string; min: number; max: number }>;
 }
 
+const STANDARD_GRADING = DEFAULT_GRADING_SYSTEM.map(({ grade, min, max }) => ({ grade, min, max }));
+
+const describeGrading = (tiers: SetupProfileFormData['gradingSystem']) =>
+  [...tiers]
+    .sort((a, b) => Number(b.min) - Number(a.min))
+    .map((g) => `${String(g.grade).trim()}: ${Number(g.min)}-${Number(g.max)}%`)
+    .join(' • ');
+
 interface StepSchoolProfileProps {
   schoolId: string;
   formData: SetupProfileFormData;
   onChange: (field: keyof SetupProfileFormData, value: unknown) => void;
   onSaveProfile: () => Promise<void>;
   isSaving: boolean;
+  /** Saves the grading scale straight away. Resolves to whether it was saved. */
+  onSaveGrading: (gradingSystem: SetupProfileFormData['gradingSystem']) => Promise<boolean>;
+  isSavingGrading: boolean;
 }
 
 export const StepSchoolProfile: React.FC<StepSchoolProfileProps> = ({
@@ -53,16 +64,29 @@ export const StepSchoolProfile: React.FC<StepSchoolProfileProps> = ({
   onChange,
   onSaveProfile,
   isSaving,
+  onSaveGrading,
+  isSavingGrading,
 }) => {
   const [savedOnce, setSavedOnce] = useState(false);
+  const [isConfirmingReset, setIsConfirmingReset] = useState(false);
 
   const handleQuickSave = async () => {
     await onSaveProfile();
     setSavedOnce(true);
   };
 
-  const hasStandardGrading =
-    Array.isArray(formData.gradingSystem) && formData.gradingSystem.length > 0;
+  const hasGrading = Array.isArray(formData.gradingSystem) && formData.gradingSystem.length > 0;
+  const isStandardGrading =
+    hasGrading && describeGrading(formData.gradingSystem) === describeGrading(STANDARD_GRADING);
+
+  const applyStandardGrading = async () => {
+    // A school's own scale cannot be brought back once replaced, so ask first.
+    if (hasGrading && !isConfirmingReset) {
+      setIsConfirmingReset(true);
+      return;
+    }
+    if (await onSaveGrading(STANDARD_GRADING)) setIsConfirmingReset(false);
+  };
 
   return (
     <div className="space-y-6">
@@ -226,35 +250,61 @@ export const StepSchoolProfile: React.FC<StepSchoolProfileProps> = ({
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
               Standardized 9-Grade WAEC/NERDC Grading Matrix
             </span>
-            {hasStandardGrading && (
+            {hasGrading && (
               <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
                 Active ({formData.gradingSystem.length} Tiers)
               </span>
             )}
           </div>
           <p className="text-xs text-slate-500">
-            {hasStandardGrading
-              ? formData.gradingSystem.map((g) => `${g.grade}: ${g.min}-${g.max}%`).join(' • ')
-              : 'Load the standard Nigerian 9-grade scale (A1 to F9) with one click.'}
+            {hasGrading
+              ? describeGrading(formData.gradingSystem)
+              : 'Load the standard 9-grade scale (A+ to F9) with one click.'}
           </p>
+          {isConfirmingReset && (
+            <p role="alert" className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+              This replaces your school&apos;s current grading scale.
+            </p>
+          )}
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            const formatted = DEFAULT_GRADING_SYSTEM.map((g) => ({
-              grade: g.grade,
-              min: g.min,
-              max: g.max,
-            }));
-            onChange('gradingSystem', formatted);
-          }}
-          className="h-9 px-3.5 w-full sm:w-auto rounded-xl text-xs font-semibold border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center gap-1.5"
-        >
-          <Sparkles size={13} />
-          {hasStandardGrading ? 'Reset to Standard 9-Grade Scale' : 'Apply Standard 9-Grade Scale'}
-        </Button>
+        <div className="flex gap-2 w-full sm:w-auto shrink-0">
+          {isConfirmingReset && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isSavingGrading}
+              onClick={() => setIsConfirmingReset(false)}
+              className="h-9 px-3.5 rounded-xl text-xs font-semibold"
+            >
+              Cancel
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSavingGrading || isStandardGrading}
+            onClick={applyStandardGrading}
+            className="h-9 px-3.5 flex-1 sm:flex-initial rounded-xl text-xs font-semibold border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 flex items-center justify-center gap-1.5"
+          >
+            {isSavingGrading ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : isStandardGrading ? (
+              <CheckCircle2 size={13} />
+            ) : (
+              <Sparkles size={13} />
+            )}
+            {isSavingGrading
+              ? 'Saving...'
+              : isStandardGrading
+                ? 'Standard Scale in Use'
+                : isConfirmingReset
+                  ? 'Yes, Reset Scale'
+                  : hasGrading
+                    ? 'Reset to Standard 9-Grade Scale'
+                    : 'Apply Standard 9-Grade Scale'}
+          </Button>
+        </div>
       </div>
     </div>
   );

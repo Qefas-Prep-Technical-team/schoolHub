@@ -357,11 +357,11 @@ export default function ParentOfflineGradesPage() {
             No Children Linked to Account
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Link your child using their school-issued Student Access Code in the Linking Hub to track physical classroom test scores and continuous assessments.
+            Link your child using their school-issued Student Access Code to track physical classroom test scores and continuous assessments.
           </p>
-          <Link href="/dashboard/parent/linking">
+          <Link href="/dashboard/parent/my-children">
             <Button className="bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl px-6 h-11 text-xs uppercase tracking-wider mt-2">
-              Go to Linking Hub
+              Add a Child
             </Button>
           </Link>
         </div>

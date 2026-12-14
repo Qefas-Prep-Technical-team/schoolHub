@@ -13,7 +13,8 @@ export async function getMeService(
           include: {
             schoolAdmins: {
               include: { school: true },
-              orderBy: { createdAt: "desc" },
+              // Clients use the first school, so one the admin was removed from must not lead.
+              orderBy: [{ active: "desc" }, { createdAt: "desc" }],
             },
           },
         }),

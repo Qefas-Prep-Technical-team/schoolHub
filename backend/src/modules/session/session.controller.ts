@@ -11,6 +11,7 @@ import {
 import { handleError } from "../../utils/error-handler";
 import {
   resolveSchoolId,
+  toSchoolUuid,
   validateMemberOrParentSchoolAccess,
 } from "../school/services/school-access.service";
 import { hasActiveSchoolAccess } from "../../utils/school-access";
@@ -56,7 +57,7 @@ export const createSession = async (req: Request, res: Response) => {
 
     const data = await createSessionService({
       adminId: req.user.id,
-      schoolId,
+      schoolId: await toSchoolUuid(schoolId),
       name,
       startDate,
       endDate,
