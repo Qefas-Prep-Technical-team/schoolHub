@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import CheerAnimation from './_components/CheerAnimation';
+import SchoolLinkingMap from './_components/SchoolLinkingMap';
 import { useAuthStore, resolveUserDashboard } from '../login/services/auth-store';
 import Lottie from "lottie-react";
 import Success from "../../../lotties/Success.json";
@@ -1011,6 +1012,8 @@ function StaffStudentStep({ theme }: { theme: any }) {
                     </div>
                     <PreviewableImageSlider images={["/onboarding/admin onboarding 4 - Linking parents -1.png", "/onboarding/admin onboarding 4 - Linking parents -2.png", "/onboarding/admin onboarding 4 - Linking parents -3.png", "/onboarding/admin onboarding 4 - Linking parents - 4.png", "/onboarding/admin onboarding 4 - Linking parents - 5.png"]} alt="Linking Parents" theme={theme} />
                 </div>
+
+                <SchoolLinkingMap />
 
             </div>
         </motion.div>

@@ -111,6 +111,7 @@ export function middleware(req: NextRequest) {
     "/terms",
     "/data-deletion",
     "/exam",
+    "/latex",
   ];
 
   const isSystemPath = systemPaths.some(path =>

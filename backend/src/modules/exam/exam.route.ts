@@ -45,6 +45,7 @@ import {
   generateExamQuestions,
   parseRawExamText,
   cleanupReadingPassage,
+  reviewQuestions,
 } from "./exam-ai.controller";
 import {
   getManualReviewQueue,
@@ -62,6 +63,7 @@ const router = Router();
 
 router.post("/ai/parse-text", authenticateToken, requireFeatureAccess("aiInsights"), parseRawExamText);
 router.post("/ai/cleanup-passage", authenticateToken, requireFeatureAccess("aiInsights"), cleanupReadingPassage);
+router.post("/ai/review-questions", authenticateToken, requireFeatureAccess("aiInsights"), reviewQuestions);
 router.post("/ai/generate", authenticateToken, requireFeatureAccess("aiInsights"), generateExamQuestions);
 
 router.get("/review/queue", authenticateToken, getManualReviewQueue);
